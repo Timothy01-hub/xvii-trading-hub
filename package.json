@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
+    "prebuild": "node scripts/prebuild-guard.mjs",
+    "build": "node scripts/prebuild-guard.mjs && vite build",
+    "postbuild": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

@@ -1,3 +1,6 @@
+> **STOP - read [AGENTS.md](AGENTS.md) (same content as [GEMINI.md](GEMINI.md)) before changing this repo.**
+> The live app runs on a **Cloudflare Worker + Durable Object** (not Node). Never delete or rewrite `wrangler.toml`, `worker/`, the shims, the build scripts or old `supabase/migrations`. New server code must be Worker-compatible. Sync/pull from GitHub `main` before editing or pushing. `npm run build` runs a guard that fails the deploy if this setup is broken.
+
 # XVII™ | Trading hub💱 📊📈📉 — Foundation, Payments & Membership
 
 Full-stack Zambia-focused forex education and trading-signals platform. Built as a single codebase serving **Developer (Super Admin)**, **Admin**, **Staff**, and **Member** roles with distinct desktop and mobile interfaces and Light/Dark/System themes.

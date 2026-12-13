@@ -1,0 +1,54 @@
+# Rules for coding agents (Google AI Studio / Gemini and others)
+
+These rules are mandatory. Read them before changing anything in this repo.
+
+## 1. Runtime: Cloudflare Workers, not Node
+- Live app: https://xvii-trading-hub.timothymuzumbwe.workers.dev
+- Every push to `main` on GitHub is built and deployed by Cloudflare Workers Builds (`npm run build` then `npx wrangler deploy`). `npm run build` first runs `scripts/prebuild-guard.mjs`, which fails the build if this setup is broken. A failed build keeps the last good version live, so never weaken or remove the guard to get a build through.
+- The production runtime is a Cloudflare Worker (`worker/index.ts`) plus one Durable Object (`XviiApp`) that runs the existing Express-style server code from `server/` on the Durable Object's built-in SQLite.
+- `server.ts` (Node + real Express + `node:sqlite` file) is only for local development (`npm run dev`).
+
+## 2. Protected files: never delete, rename or rewrite
+- `wrangler.toml` (Worker config, aliases, Durable Object binding, cron)
+- `worker/`: `index.ts` (Worker entry + Durable Object class `XviiApp`), `app.ts`, `express-shim.ts`, `sqlite-shim.ts`
+- `scripts/prebuild-guard.mjs`
+- `package.json` scripts `prebuild`, `build`, `typecheck`, `lint`; the lockfile `package-lock.json`; `tsconfig.json`
+- `supabase/migrations/*.sql`: never edit, rename or delete an existing migration. Add a new numbered file (next is `0007_...`).
+- `AGENTS.md`, `GEMINI.md`, `.env.example`, `.gitignore`
+- Only make small, targeted edits to these files when the owner asks, and never to work around a failing build.
+
+## 3. Worker-compatible server code
+Allowed imports in `server/**` and `worker/**` (anything else fails the build guard):
+- `express`: only `import express` / `import { Router, type Request, type Response, type NextFunction } from 'express'` and `express.Router()`. The Worker uses a small Express-compatible shim, so these are supported:
+  - routing: `router.use`, `get`, `post`, `put`, `patch`, `delete`, `all`; paths with `:param`; nested routers mounted with `router.use(subRouter)`; error middleware with 4 arguments `(err, req, res, next)`
+  - request: `req.body` (JSON or form bodies, up to 18 MB), `req.params`, `req.query`, `req.headers` (lowercase keys), `req.header(name)`, `req.get(name)`, `req.method`, `req.url`, `req.originalUrl`, `req.path`, `req.ip`, `req.socket.remoteAddress`, `req.on('close', fn)`
+  - response: `res.status(n)`, `res.json()`, `res.send()`, `res.end()`, `res.type()`, `res.setHeader()`/`res.set()`, `res.getHeader()`, `res.writeHead()`, `res.flushHeaders()`, `res.write()` (streaming / SSE), `res.sendFile()`
+  - NOT supported: file uploads through multer/busboy (send base64 in JSON, as the existing KYC and lesson uploads do), `req.pipe`, `res.redirect`, `res.cookie`, `res.download`, `next('route')`, regex or wildcard routes, Express view engines, third-party Express middleware (helmet, cors, cookie-parser, express-session, express-rate-limit, ...).
+- `node:sqlite`: only `DatabaseSync` (the `db` object exported by `server/db.ts`). Supported: `db.exec`, `db.prepare(sql).get/all/run/iterate(...positional ? params)`, `changes`/`lastInsertRowid` from `run()`. No named parameters, no `db.function`, no backup API.
+- `node:crypto`, `node:path`, `node:events`, `node:buffer`, `node:util`, `node:stream`, `node:url`, `node:querystring`, `node:string_decoder`, `node:assert`, `node:timers`
+- `node:fs`: only in code that already uses it. Do not add new `node:fs` usage.
+- Packages: `@supabase/supabase-js`, `web-push` (import it as `import * as webpush from 'web-push'`), `@google/genai`. Do not add other npm packages to server code without the owner's approval.
+- Allowed globals: `fetch`, `Request`, `Response`, `Headers`, `URL`, `URLSearchParams`, `crypto` (Web Crypto), `Buffer`, `TextEncoder`/`TextDecoder`, `setTimeout`, `AbortController`, `process.env`.
+- Forbidden on Workers:
+  - Writing to disk or storing files locally (`fs.writeFileSync`, `mkdirSync`, `createWriteStream`, `.data/`, `.private-*`). Use Supabase Storage private buckets (`kyc-documents`, `lesson-media-private`) with the service role client from `getSupabaseAdmin()`.
+  - Long-lived `setInterval`/`setTimeout` loops for background jobs. Put recurring work in the scheduled jobs (`runJobs` in `worker/index.ts`, called by the 1-minute Cron Trigger and the Durable Object alarm) and in `server.ts` for local dev. Short timers such as SSE heartbeats or a fetch timeout are fine.
+  - Randomness at module load (`crypto.randomBytes(...)` at top level). Generate lazily inside a function.
+  - `process.cwd()` paths, `child_process`, `worker_threads`, `net`, `http`/`https` servers, native addons.
+
+## 4. New routes
+- Add new API routes to the existing Express-style routers in `server/` (for example `createFoundationRouter()` in `server/routes.ts`, or a module router mounted from it like `server/lessons/routes.ts`). Use the existing `requireAuth` / `requirePermission` / `requireDeveloper` middleware. Routes added this way work in local dev (`server.ts`) and on the Worker (`worker/app.ts`).
+- Do not add routes only in `server.ts` or only in `worker/`.
+- Keep API paths under `/api/`.
+
+## 5. Secrets and payments
+- Never commit secrets, API keys, passwords, tokens, `.env` files or `.dev.vars`. Secrets live only in Cloudflare Worker secrets. Add new variable names to `.env.example` with empty values.
+- Keep `PAYMENT_PROVIDER = "mock"` (sandbox) until the owner says otherwise. Never switch to live mobile money.
+- Never send real SMS or push messages from tests.
+
+## 6. Parked chat module
+- `server/chat/routes.ts` is unfinished: it imports `./filter.ts`, `./service.ts` and `CHAT_ATTACHMENTS_ROOT`, which do not exist yet. Nothing imports it, and it is excluded from type-checking and from the Worker bundle.
+- To finish it: write the missing files, follow section 3 (no local disk for attachments; use Supabase Storage), mount it from `createFoundationRouter()`, then remove `"server/chat"` from `tsconfig.json` `exclude` and run `npm run typecheck` and `npm run build`. Do not delete it unless the owner asks.
+
+## 7. Before pushing
+- GitHub `main` is the source of truth. Before editing or pushing, sync/pull the latest `main` from GitHub (in AI Studio: use the GitHub sync / pull option). Never force-push and never overwrite files you did not mean to change.
+- Before pushing, run `npm run typecheck` and `npm run build`; both must pass.
