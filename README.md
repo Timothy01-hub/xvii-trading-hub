@@ -260,3 +260,5 @@ Live URL: https://xvii-trading-hub.timothymuzumbwe.workers.dev
 - **Health:** `/api/health` (liveness) and `/api/health/deep` (Durable Object SQLite + Supabase reachability).
 - Non-secret vars live in `wrangler.toml [vars]`; secrets are set on the Worker (dashboard or `wrangler secret put`).
 - Local Node dev (`npm run dev`) is unchanged and still uses `node:sqlite` + Express on port 3000.
+
+> Note: GitHub main is the source of truth. The Google AI Studio copy of this app is behind GitHub since the Cloudflare/Supabase work; pull from GitHub before editing or pushing from AI Studio.
