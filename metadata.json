@@ -1,0 +1,6 @@
+{
+  "name": "KwachaFX Foundation",
+  "description": "Secure foundation layer for a Zambian forex education and trading-signals platform with RBAC, KYC, trial lock, VPN/location enforcement, and security logging.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
