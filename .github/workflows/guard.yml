@@ -1,0 +1,30 @@
+# Second, visible signal only: runs the same build guard + typecheck + build as Cloudflare does.
+# It deploys nothing and uses no secrets (the build's wrangler step is a --dry-run bundle).
+name: guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build guard (same as Cloudflare build command, step 1)
+        run: node scripts/prebuild-guard.mjs
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Build guard (post-build output, same as Cloudflare deploy command, step 1)
+        run: node scripts/prebuild-guard.mjs --post

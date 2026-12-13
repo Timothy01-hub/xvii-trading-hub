@@ -5,16 +5,17 @@ These rules are mandatory. Read them before changing anything in this repo.
 ## 1. Runtime: Cloudflare Workers, not Node
 - Live app: https://xvii-trading-hub.timothymuzumbwe.workers.dev
 - Every push to `main` on GitHub is built and deployed by Cloudflare Workers Builds (`npm run build` then `npx wrangler deploy`). `npm run build` first runs `scripts/prebuild-guard.mjs`, which fails the build if this setup is broken. A failed build keeps the last good version live, so never weaken or remove the guard to get a build through.
+- The Cloudflare build command itself runs the guard first and checks the guard file's SHA-256 (pinned in the Cloudflare build settings, outside this repo). Any edit to `scripts/prebuild-guard.mjs` therefore fails the deploy until the owner or operator updates the pin. Do not edit it. Never add `bun.lock`, `bun.lockb`, `yarn.lock` or `pnpm-lock.yaml` (the guard rejects them); `package-lock.json` is the only lockfile and must never be deleted (the guard fails clearly if it is missing). A GitHub Actions workflow (`.github/workflows/guard.yml`) runs the same checks and must stay.
 - The production runtime is a Cloudflare Worker (`worker/index.ts`) plus one Durable Object (`XviiApp`) that runs the existing Express-style server code from `server/` on the Durable Object's built-in SQLite.
 - `server.ts` (Node + real Express + `node:sqlite` file) is only for local development (`npm run dev`).
 
 ## 2. Protected files: never delete, rename or rewrite
 - `wrangler.toml` (Worker config, aliases, Durable Object binding, cron)
 - `worker/`: `index.ts` (Worker entry + Durable Object class `XviiApp`), `app.ts`, `express-shim.ts`, `sqlite-shim.ts`
-- `scripts/prebuild-guard.mjs`
+- `scripts/prebuild-guard.mjs` (hash-pinned by Cloudflare; do not edit) and `.github/workflows/guard.yml`
 - `package.json` scripts `prebuild`, `build`, `typecheck`, `lint`; the lockfile `package-lock.json`; `tsconfig.json`
 - `supabase/migrations/*.sql`: never edit, rename or delete an existing migration. Add a new numbered file (next is `0007_...`).
-- `AGENTS.md`, `GEMINI.md`, `.env.example`, `.gitignore`
+- `AGENTS.md`, `GEMINI.md`, `.gitignore`. Keep `.env.example` (it documents the environment variable names; restore it if it was deleted, a missing one does not fail the build)
 - Only make small, targeted edits to these files when the owner asks, and never to work around a failing build.
 
 ## 3. Worker-compatible server code
@@ -46,7 +47,7 @@ Allowed imports in `server/**` and `worker/**` (anything else fails the build gu
 - Never send real SMS or push messages from tests.
 
 ## 6. Parked chat module
-- `server/chat/routes.ts` is unfinished: it imports `./filter.ts`, `./service.ts` and `CHAT_ATTACHMENTS_ROOT`, which do not exist yet. Nothing imports it, and it is excluded from type-checking and from the Worker bundle.
+- `server/chat/routes.ts` is unfinished: it imports `./filter.ts`, `./service.ts` and `CHAT_ATTACHMENTS_ROOT`, which do not exist yet. Nothing imports it, and it is excluded from type-checking and from the Worker bundle. AI Studio may also add `server/chat/service.ts` / `filter.ts`; that is fine while nothing outside `server/chat` imports them (the whole folder stays excluded). Do not import them from the rest of the app until the module is finished. `server/db.ts` exports a path-only stub `CHAT_ATTACHMENTS_ROOT` so a stray chat file cannot crash `npm run dev`; on the Worker, attachments must use Supabase Storage, not that path.
 - To finish it: write the missing files, follow section 3 (no local disk for attachments; use Supabase Storage), mount it from `createFoundationRouter()`, then remove `"server/chat"` from `tsconfig.json` `exclude` and run `npm run typecheck` and `npm run build`. Do not delete it unless the owner asks.
 
 ## 7. Before pushing

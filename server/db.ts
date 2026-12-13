@@ -16,6 +16,9 @@ const BASE_DIR = IS_CLOUDFLARE_WORKER ? '/tmp' : process.cwd();
 const DATA_DIR = path.resolve(BASE_DIR, '.data');
 const PRIVATE_KYC_DIR = path.resolve(BASE_DIR, '.private-kyc-storage');
 const PRIVATE_LESSONS_MEDIA_DIR = path.resolve(BASE_DIR, '.private-lessons-storage');
+// Path constant only (no directory is created at load, so it is Worker-safe). The parked chat module (server/chat)
+// imports it; chat attachments must go to Supabase Storage on the Worker, never to this local path.
+export const CHAT_ATTACHMENTS_ROOT = path.resolve(BASE_DIR, '.private-chat-storage');
 
 for (const dir of [DATA_DIR, PRIVATE_KYC_DIR, PRIVATE_LESSONS_MEDIA_DIR]) {
   try {

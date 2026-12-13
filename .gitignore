@@ -5,6 +5,8 @@
 .dev.vars*
 .env*
 .private-kyc-storage/
+.private-lessons-storage/
+.private-chat-storage/
 .wrangler/
 build/
 coverage/

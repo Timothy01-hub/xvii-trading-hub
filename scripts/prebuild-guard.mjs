@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const POST = process.argv.includes('--post'); // post-build mode: static checks + build output checks, no typecheck
 const errors = [];
 const fail = (msg, restore) => errors.push(restore ? msg + '\n    -> ' + restore : msg);
 const read = (rel) => { try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch { return null; } };
@@ -26,9 +27,12 @@ const PROTECTED = {
   'server/db.ts': 'the data layer',
   'server/routes.ts': 'the API router',
   'tsconfig.json': 'the TypeScript config used by typecheck',
-  'package-lock.json': 'the npm lockfile (Workers Builds installs from it)',
+  'package-lock.json': 'the npm lockfile; Cloudflare installs dependencies from it. A copy pushed from Google AI Studio may not include it - do not delete it',
   'vite.config.ts': 'the frontend build config',
   'scripts/prebuild-guard.mjs': 'this build guard',
+  'AGENTS.md': 'the rules for AI coding agents',
+  'GEMINI.md': 'the rules for Gemini / AI Studio',
+  '.github/workflows/guard.yml': 'the GitHub Actions guard workflow',
   'supabase/migrations/0001_foundation.sql': 'migration 0001',
   'supabase/migrations/0002_branding_and_theme.sql': 'migration 0002',
   'supabase/migrations/0003_payments_and_membership.sql': 'migration 0003',
@@ -39,6 +43,17 @@ const PROTECTED = {
 for (const [rel, what] of Object.entries(PROTECTED)) {
   if (!exists(rel)) fail('Missing protected file: ' + rel + ' (' + what + ').', 'Restore it from git: git checkout origin/main -- ' + rel);
 }
+
+// ---------------------------------------------------------------- 1b. stale lockfiles / old copies
+for (const lf of ['bun.lock', 'bun.lockb', 'yarn.lock', 'pnpm-lock.yaml']) {
+  if (exists(lf)) fail('Stale lockfile ' + lf + ' is present. Cloudflare installs from package-lock.json only; a second lockfile means an old copy of the app (e.g. from Google AI Studio) was pushed.', 'Delete ' + lf + ' (git rm ' + lf + ') and make sure package-lock.json is the only lockfile. Pull the latest main from GitHub before editing.');
+}
+for (const doc of ['AGENTS.md', 'GEMINI.md']) {
+  const t = read(doc);
+  if (t !== null && !(/wrangler\.toml/.test(t) && /Durable Object/.test(t))) fail(doc + ' has been emptied or rewritten (it must still describe the Worker + Durable Object rules).', 'Restore it from git: git checkout origin/main -- ' + doc);
+}
+const wf = read('.github/workflows/guard.yml');
+if (wf !== null && !/prebuild-guard\.mjs/.test(wf)) fail('.github/workflows/guard.yml no longer runs the build guard.', 'Restore it from git: git checkout origin/main -- .github/workflows/guard.yml');
 
 // ---------------------------------------------------------------- 2. wrangler.toml still wires the Worker
 const toml = read('wrangler.toml');
@@ -83,9 +98,13 @@ try {
   const expect = {
     prebuild: /scripts\/prebuild-guard\.mjs/,
     build: /scripts\/prebuild-guard\.mjs.*vite build/,
+    postbuild: /wrangler deploy --dry-run/,
     typecheck: /tsc --noEmit/,
     dev: /tsx server\.ts/,
   };
+  for (const dep of ['wrangler', 'typescript', 'vite']) {
+    if (!(pkg.devDependencies && pkg.devDependencies[dep]) && !(pkg.dependencies && pkg.dependencies[dep])) fail('package.json no longer lists "' + dep + '" as a dependency (the Cloudflare build needs it).', 'Restore package.json from git.');
+  }
   for (const [name, re] of Object.entries(expect)) {
     if (!s[name] || !re.test(s[name])) fail('package.json script "' + name + '" is missing or changed (found: ' + JSON.stringify(s[name] || null) + ').', 'Restore the scripts block in package.json from git.');
   }
@@ -119,7 +138,8 @@ const chatImported = [...listTs('server'), ...listTs('worker'), 'server.ts']
   .filter((f) => !f.startsWith('server/chat/') && exists(f))
   .some((f) => /['"][^'"]*chat\/(routes|service|filter)(\.ts)?['"]/.test(read(f) || ''));
 
-const files = [...listTs('server'), ...listTs('worker')]  // server.ts is Node-only (local dev) and not bundled.filter((f) => exists(f) && (chatImported || !f.startsWith('server/chat/')));
+// server.ts is Node-only (local dev) and not bundled, so it is not scanned. Parked server/chat files are skipped unless something imports them.
+const files = [...listTs('server'), ...listTs('worker')].filter((f) => exists(f) && (chatImported || !f.startsWith('server/chat/')));
 const importRe = /(?:^|[^\w$.])(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|(?:^|[^\w$.])import\s*\(\s*['"]([^'"]+)['"]\s*\)|require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
 
 for (const f of files) {
@@ -144,9 +164,18 @@ for (const f of files) {
 }
 
 // ---------------------------------------------------------------- 6. typecheck
-const tsc = spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsc', '--noEmit'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+const tsc = POST ? { status: 0 } : spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsc', '--noEmit'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
 if (tsc.status !== 0) {
   fail('Typecheck failed (npm run typecheck):\n' + (tsc.stdout || '') + (tsc.stderr || ''), 'Fix the TypeScript errors above. Do not delete files or exclude folders to silence them.');
+}
+
+// ---------------------------------------------------------------- 7. build output (post mode only)
+if (POST) {
+  const html = read('dist/index.html');
+  if (html === null || !/<div id="root"/.test(html)) fail('The frontend build output dist/index.html is missing or invalid; vite build did not run or failed.', 'Run npm run build and fix the errors it prints.');
+  const bundle = read('.wrangler/dry-run/index.js');
+  if (bundle === null) fail('The Worker bundle (.wrangler/dry-run/index.js) was not produced; the postbuild "wrangler deploy --dry-run" step did not run or failed.', 'Restore the package.json "postbuild" script: wrangler deploy --dry-run --outdir .wrangler/dry-run');
+  else if (!/XviiApp/.test(bundle) || !/DatabaseSync/.test(bundle)) fail('The Worker bundle does not contain the Durable Object class XviiApp or the node:sqlite shim.', 'Restore worker/index.ts, worker/sqlite-shim.ts and the [alias] section of wrangler.toml.');
 }
 
 // ---------------------------------------------------------------- report
@@ -158,4 +187,4 @@ if (errors.length) {
   console.error('============================================================\n');
   process.exit(1);
 }
-console.log('[build-guard] OK: protected files present, wrangler.toml wired, ' + files.length + ' server/worker files use supported imports, typecheck passed.' + (chatImported ? '' : ' (server/chat is parked and not bundled)'));
+console.log('[build-guard' + (POST ? ' --post' : '') + '] OK: protected files present, no stale lockfiles, wrangler.toml wired, package scripts intact, ' + files.length + ' server/worker files use supported imports, ' + (POST ? 'dist + Worker bundle verified.' : 'typecheck passed.') + (chatImported ? '' : ' (server/chat is parked and not bundled)'));
