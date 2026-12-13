@@ -21,6 +21,7 @@ import type { UserProfile } from '../../types/foundation';
 interface Props {
   currentUser: UserProfile;
   mode: 'member' | 'staff';
+  onNavigate?: (tab: string) => void;
 }
 
 interface Room {
@@ -102,7 +103,7 @@ function ErrorBar({ error, onClose }: { error: string; onClose: () => void }) {
   );
 }
 
-export function CommunityChatPanel({ currentUser, mode }: Props) {
+export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
   const isDev = currentUser.roleSlug === 'developer';
   const has = (p: string) => isDev || currentUser.permissions.includes(p);
   const canModerate = has('chat.moderate');
@@ -167,7 +168,7 @@ export function CommunityChatPanel({ currentUser, mode }: Props) {
         })}
       </div>
       {tab === 'rooms' && <RoomsView currentUser={currentUser} canModerate={canModerate} lastEvent={lastEvent} roomNonce={roomNonce} />}
-      {tab === 'live' && <LiveClassesView canHost={canHost} nonce={liveNonce} />}
+      {tab === 'live' && <LiveClassesView canHost={canHost} nonce={liveNonce} onNavigate={onNavigate} />}
       {tab === 'support' && <SupportView isSupport={isSupport && mode === 'staff'} lastEvent={lastEvent} />}
       {tab === 'mod' && canModerate && <ModerationView />}
     </div>
@@ -544,7 +545,8 @@ function RoomsView({
 }
 
 // ---------------------------------------------------------------------------
-function LiveClassesView({ canHost, nonce }: { canHost: boolean; nonce: number }) {
+function LiveClassesView({ canHost, nonce, onNavigate }: { canHost: boolean; nonce: number; onNavigate?: (tab: string) => void }) {
+  const [lockedMsg, setLockedMsg] = useState('');
   const [classes, setClasses] = useState<LiveClass[]>([]);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState('');
@@ -555,7 +557,9 @@ function LiveClassesView({ canHost, nonce }: { canHost: boolean; nonce: number }
 
   const load = useCallback(async () => {
     try {
-      setClasses((await apiFetch<{ liveClasses: LiveClass[] }>('/api/chat/live-classes')).liveClasses);
+      const r = await apiFetch<{ liveClasses: LiveClass[]; liveClassesLocked?: boolean; liveClassesLockMessage?: string | null }>('/api/chat/live-classes');
+      setClasses(r.liveClasses);
+      setLockedMsg(r.liveClassesLocked ? r.liveClassesLockMessage || 'Live classes are for paying members.' : '');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -596,6 +600,16 @@ function LiveClassesView({ canHost, nonce }: { canHost: boolean; nonce: number }
       <p className="text-xs text-[var(--text-muted)]">
         Classes run in free Jitsi Meet rooms that open in a new tab. Times are Lusaka time (CAT). Join opens 15 minutes before the start.
       </p>
+      {lockedMsg && (
+        <div className="p-3.5 rounded-lg bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning-text)] text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2"><Lock className="w-4 h-4" /> {lockedMsg}</span>
+          {onNavigate && (
+            <button type="button" className={btn} onClick={() => onNavigate('pricing')}>
+              View plans & subscribe
+            </button>
+          )}
+        </div>
+      )}
       {canHost && (
         <section className={card + ' p-4 space-y-2'}>
           <h3 className="text-sm font-semibold text-[var(--text-primary)] inline-flex items-center gap-2">

@@ -437,7 +437,7 @@ function RoleWorkspace({
 
       {user.roleSlug === 'member' && effectiveTab === 'chat' ? (
         <IsolatedErrorBoundary moduleName="member-chat">
-          <CommunityChatPanel currentUser={user} mode="member" />
+          <CommunityChatPanel currentUser={user} mode="member" onNavigate={onSelectTab} />
         </IsolatedErrorBoundary>
       ) : user.roleSlug === 'member' ? (
         <IsolatedErrorBoundary moduleName={`member-${effectiveTab}`}>
@@ -469,7 +469,7 @@ function RoleWorkspace({
           )}
           {effectiveTab === 'chat_cms' && (
             <IsolatedErrorBoundary moduleName="chat-cms">
-              <CommunityChatPanel currentUser={user} mode="staff" />
+              <CommunityChatPanel currentUser={user} mode="staff" onNavigate={onSelectTab} />
             </IsolatedErrorBoundary>
           )}
           {effectiveTab === 'team' && (

@@ -31,6 +31,10 @@ before(async () => {
   };
   const memberId = mk('member', 'member', [], 'Test Member');
   mk('expired', 'member', [], 'Expired Member');
+  const paidId = mk('paid', 'member', [], 'Paid Member');
+  db.prepare(`INSERT INTO subscriptions (id, user_id, plan_id, status, start_date, end_date) VALUES (?, ?, 'plan-standard', 'active', datetime('now'), ?)`).run(uid(), paidId, new Date(Date.now() + 20 * 86400000).toISOString());
+  const pendId = mk('pending', 'member', [], 'Pending Payment Member');
+  db.prepare(`INSERT INTO payments (id, user_id, plan_id, reference, provider_name, payment_method, base_amount_zmw, total_amount_zmw, status, refund_policy_version, projected_end_date, expires_at) VALUES (?, ?, 'plan-standard', 'TEST-PENDING', 'mock', 'mtn_money', 350, 350, 'pending', '1', datetime('now'), datetime('now', '+1 day'))`).run(uid(), pendId);
   mk('mentor', 'staff', ['chat.live_classes', 'chat.moderate'], 'Test Mentor');
   mk('dev', 'developer', [], 'Test Dev');
   db.prepare("INSERT INTO memberships (id, user_id, tier_id, status, trial_start_at, trial_end_at) VALUES (?, ?, 'tier-free-trial', 'trialing', datetime('now'), ?)").run(
@@ -167,15 +171,24 @@ test('live classes: schedule with free Jitsi room, join window, attendance, Q&A'
   r = await call('member', 'GET', '/chat/live-classes');
   const nextWeek = r.json.liveClasses.find((x: any) => x.id === later.json.id);
   assert.equal(nextWeek.stream.joinUrl, null, 'join link hidden until 15 min before');
-  assert.equal((await call('member', 'POST', '/chat/live-classes/' + later.json.id + '/join')).status, 409);
+  assert.equal((await call('paid', 'POST', '/chat/live-classes/' + later.json.id + '/join')).status, 409);
 
-  r = await call('member', 'POST', '/chat/live-classes/' + id + '/join');
-  assert.equal(r.status, 200);
-  assert.match(r.json.joinUrl, /meet\.jit\.si/);
+  let lr = await call('member', 'POST', '/chat/live-classes/' + id + '/join');
+  assert.equal(lr.status, 403, 'trial member cannot join video rooms');
+  assert.match(lr.json.error, /paying members/);
+  assert.equal((await call('pending', 'POST', '/chat/live-classes/' + id + '/join')).status, 403, 'pending payment (no paid subscription) blocked');
   assert.equal((await call('expired', 'POST', '/chat/live-classes/' + id + '/join')).status, 403);
+  lr = await call('member', 'GET', '/chat/live-classes');
+  assert.equal(lr.json.liveClassesLocked, true);
+  assert.equal(lr.json.liveClasses.find((x: any) => x.id === id).stream.joinUrl, null, 'trial member never sees join link');
+  lr = await call('paid', 'GET', '/chat/live-classes');
+  assert.equal(lr.json.liveClassesLocked, false);
+  lr = await call('paid', 'POST', '/chat/live-classes/' + id + '/join');
+  assert.equal(lr.status, 200, 'paid member joins');
+  assert.match(lr.json.joinUrl, /meet\.jit\.si/);
 
   r = await call('mentor', 'GET', '/chat/live-classes/' + id + '/attendance');
-  assert.equal(r.json.attendance.length, 1);
+  assert.equal(r.json.attendance.length, 1, 'only the paid member was recorded');
 
   r = await call('member', 'POST', '/chat/live-classes/' + id + '/questions', { questionText: 'How big should my lot be?' });
   assert.equal(r.status, 201);
@@ -190,5 +203,11 @@ test('support chat + developer retention cleanup', async () => {
   r = await call('dev', 'GET', '/chat/support/conversations');
   assert.equal(r.json.conversations.length, 1);
   assert.equal((await call('dev', 'POST', '/chat/dev/retention-cleanup')).status, 200);
-  assert.equal((await call('member', 'GET', '/chat/dm/conversations')).status, 403, 'DMs off by default');
+  assert.equal((await call('member', 'GET', '/chat/bootstrap')).json.rulesDocument.version, '1.0');
+  assert.equal((await call('member', 'GET', '/chat/bootstrap')).json.rulesDocument.isDraftForLegalReview, false);
+  assert.equal((await call('member', 'GET', '/chat/dm/conversations')).status, 200, 'DMs on by default');
+  assert.equal((await call('paid', 'POST', '/chat/dm/with/' + users.member.id, { body: 'hi, call me on 0977123456' })).status, 403, 'phone blocked in DMs');
+  assert.equal((await call('paid', 'POST', '/chat/dm/with/' + users.member.id, { body: 'Nice trade on gold today' })).status, 201);
+  assert.equal((await call('expired', 'GET', '/chat/dm/conversations')).status, 403, 'expired cannot DM');
+  assert.equal((await call('expired', 'POST', '/chat/dm/with/' + users.member.id, { body: 'hello' })).status, 403);
 });

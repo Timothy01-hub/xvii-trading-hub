@@ -50,7 +50,7 @@ Allowed imports in `server/**` and `worker/**` (anything else fails the build gu
 - Lives in ` server/chat/` (` routes.ts`, ` service.ts`, ` filter.ts`), mounted from ` createFoundationRouter()` and type-checked like the rest. Data is in DO SQLite (tables created in ` initChatTables()` in ` server/db.ts`); Supabase mirrors it in ` supabase/migrations/0007_chat_and_live_classes.sql` with RLS on.
 - Chat images go ONLY to the private Supabase bucket ` chat-attachments-private` and are served through short-lived signed tokens. Never write chat files to local disk; ` CHAT_ATTACHMENTS_ROOT` is gone, do not bring it back.
 - Moderation (profanity, links, phone numbers, emails, scam phrases, report, mute/timeout/kick/ban) is in ` filter.ts`/` service.ts`. Don't weaken it. Real-time is SSE at ` /api/chat/stream` (room-filtered) with 20s polling fallback in the UI.
-- Live classes use free Jitsi Meet rooms (` meet.jit.si`, opened in a new tab). Paid providers stay OFF (` LIVE_CLASS_PAID_PROVIDER_ENABLED` unset). Member-to-member DMs stay OFF unless the owner says otherwise.
+- Live classes use free Jitsi Meet rooms (` meet.jit.si`, opened in a new tab). Paid providers stay OFF (` LIVE_CLASS_PAID_PROVIDER_ENABLED` unset). Member-to-member DMs are ON (owner decision); they keep the same moderation, and expired members cannot DM. Live video rooms are for members with an active PAID subscription only (trial, free, expired and pending-payment members are blocked on the server); hosts with chat.live_classes and the Developer keep access. Community rules are final at version 1.0.
 - Run ` npm test` (node:test via tsx, temp SQLite, no network) after changing chat code.
 
 ## 7. Before pushing

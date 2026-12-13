@@ -1557,7 +1557,7 @@ function initChatTables(): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS chat_settings (
       key TEXT PRIMARY KEY DEFAULT 'default',
-      dm_enabled INTEGER NOT NULL DEFAULT 0,
+      dm_enabled INTEGER NOT NULL DEFAULT 1,
       ai_study_bot_enabled INTEGER NOT NULL DEFAULT 0,
       edit_delete_window_minutes INTEGER NOT NULL DEFAULT 15,
       new_member_restriction_days INTEGER NOT NULL DEFAULT 3,
@@ -1784,6 +1784,12 @@ function initChatTables(): void {
   }
 
   db.prepare("INSERT OR IGNORE INTO chat_settings (key) VALUES ('default')").run();
+  // Owner decision 2026-12-14: member-to-member DMs ON. Applied once (never overrides a later developer change).
+  db.exec("CREATE TABLE IF NOT EXISTS chat_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))");
+  if (!db.prepare("SELECT id FROM chat_migrations WHERE id = 'dm_on_default'").get()) {
+    db.exec("UPDATE chat_settings SET dm_enabled = 1 WHERE key = 'default'");
+    db.prepare("INSERT INTO chat_migrations (id) VALUES ('dm_on_default')").run();
+  }
   const rooms = [
     ['room-announcements', 'announcements', 'Announcements', 'Official updates from the XVII team.', 'announcements', '["free_trial","standard","premium"]', 0],
     ['room-general', 'general', 'General Lounge', 'Introduce yourself and talk trading with the community.', 'general', '["free_trial","standard","premium"]', 1],

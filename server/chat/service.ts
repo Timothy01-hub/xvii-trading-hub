@@ -21,7 +21,7 @@ export function getChatSettings(): ChatSettings {
   const row = db.prepare("SELECT * FROM chat_settings WHERE key = 'default' LIMIT 1").get() as Record<string, unknown> | undefined;
   const n = (k: string, d: number) => (row && row[k] !== undefined && row[k] !== null ? Number(row[k]) : d);
   return {
-    dmEnabled: Boolean(n('dm_enabled', 0)),
+    dmEnabled: Boolean(n('dm_enabled', 1)),
     aiStudyBotEnabled: Boolean(n('ai_study_bot_enabled', 0)),
     editDeleteWindowMinutes: n('edit_delete_window_minutes', 15),
     newMemberRestrictionDays: n('new_member_restriction_days', 3),
@@ -34,7 +34,7 @@ export function getChatSettings(): ChatSettings {
 }
 
 export const COMMUNITY_RULES = {
-  version: '1.0-draft',
+  version: '1.0',
   title: 'XVII Community Rules',
   riskWarning:
     'SAFETY NOTICE: Staff will NEVER ask for your PIN, password, OTP or mobile money details, and will NEVER message you first asking for money. Trading forex carries a high risk of loss; nothing in chat is financial advice.',
@@ -46,7 +46,7 @@ export const COMMUNITY_RULES = {
     '5. Report suspicious messages with the Report button. Moderators may hide messages, mute, time out or ban members.',
     '6. Discussion is educational only and is not financial advice.',
   ].join('\n'),
-  isDraftForLegalReview: true,
+  isDraftForLegalReview: false,
 };
 
 export function getCommunityRules() {
@@ -193,12 +193,12 @@ export function generateJitsiRoomName(title: string): string {
   return 'XVII-' + slug + '-' + crypto.randomBytes(8).toString('hex');
 }
 
-export function resolveLiveStreamDescriptor(row: Record<string, unknown>, opts: { revealJoinUrl?: boolean } = {}) {
+export function resolveLiveStreamDescriptor(row: Record<string, unknown>, opts: { revealJoinUrl?: boolean; hostAlways?: boolean } = {}) {
   const provider = String(row.stream_provider || 'jitsi');
   const status = String(row.status || 'scheduled');
   const startsMs = new Date(String(row.starts_at || '')).getTime();
   const opensSoon = Number.isFinite(startsMs) && startsMs - Date.now() <= 15 * 60_000;
-  const reveal = opts.revealJoinUrl || status === 'live' || (status === 'scheduled' && opensSoon);
+  const reveal = opts.hostAlways === true || (opts.revealJoinUrl === true && (status === 'live' || (status === 'scheduled' && opensSoon)));
   let joinUrl: string | null = null;
   if (provider === 'jitsi' && row.jitsi_room) {
     joinUrl = 'https://' + jitsiDomain() + '/' + encodeURIComponent(String(row.jitsi_room));
@@ -261,4 +261,23 @@ export function runChatRetentionCleanup(): {
     expiredTimeouts: Number(expired.changes || 0),
     orphanAttachments: orphans.length,
   };
+}
+
+/** Community rules 1.0 is the final version of 1.0-draft; acceptances of the draft still count. */
+export function rulesVersionAccepted(accepted: string, current: string): boolean {
+  return accepted === current || (current === '1.0' && accepted === '1.0-draft');
+}
+
+export const LIVE_CLASSES_PAID_ONLY_MESSAGE = 'Live classes are for paying members. Subscribe to a paid plan to join live video classes.';
+
+/** Video rooms: only members with an active PAID subscription (not trial/free/expired), hosts (chat.live_classes) and the developer. */
+export function canJoinLiveVideoRooms(userId: string, roleSlug: string, permissions: string[]): boolean {
+  if (roleSlug === 'developer' || permissions.includes('chat.live_classes')) return true;
+  if (roleSlug !== 'member') return false;
+  const ua = db.prepare('SELECT account_status FROM user_accounts WHERE id = ? LIMIT 1').get(userId) as { account_status: string } | undefined;
+  if (!ua || ua.account_status !== 'active') return false;
+  const ent = resolveMemberSignalEntitlement(userId, 'member', []);
+  if (!ent.isActive || ent.isTrial || !ent.planSlug || ent.planSlug === 'free_trial') return false;
+  const plan = db.prepare('SELECT price, billing_period FROM plans WHERE slug = ? LIMIT 1').get(ent.planSlug) as { price: number; billing_period: string } | undefined;
+  return Boolean(plan && Number(plan.price) > 0 && plan.billing_period !== 'trial');
 }

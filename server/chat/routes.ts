@@ -18,6 +18,9 @@ import {
   escalateRepeatOffenderToDeveloper,
   getActiveChatBanOrMute,
   generateJitsiRoomName,
+  canJoinLiveVideoRooms,
+  LIVE_CLASSES_PAID_ONLY_MESSAGE,
+  rulesVersionAccepted,
   getChatSettings,
   getCommunityRules,
   paidLiveProviderEnabled,
@@ -299,7 +302,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       : { planSlug: 'staff', isActive: true, isNewMemberRestricted: false };
 
     const activeRulesVersion = rulesDoc ? String(rulesDoc.version) : '1.0-draft';
-    const hasAcceptedRules = Boolean(acceptance && acceptance.rules_version === activeRulesVersion);
+    const hasAcceptedRules = Boolean(acceptance && rulesVersionAccepted(acceptance.rules_version, activeRulesVersion));
 
     res.json({
       serverNow: new Date().toISOString(),
@@ -654,7 +657,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       const acc = db
         .prepare(`SELECT rules_version FROM chat_rules_acceptances WHERE user_id = ? LIMIT 1`)
         .get(userId) as { rules_version: string } | undefined;
-      if (!acc || (rulesDoc && acc.rules_version !== rulesDoc.version)) {
+      if (!acc || (rulesDoc && !rulesVersionAccepted(acc.rules_version, rulesDoc.version))) {
         res.status(403).json({ error: 'Please accept the Community Rules before posting in chat rooms.' });
         return;
       }
@@ -1948,6 +1951,10 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
   // Member-to-Member DMs (Strictly OFF by default unless Developer switches chat_settings.dm_enabled ON)
   router.get('/chat/dm/conversations', requireAuth, (req: AuthedChatRequest, res: Response) => {
+    if (req.authUser!.roleSlug === 'member' && !getEffectiveChatMemberPlan(req.authUser!.id).isActive) {
+      res.status(403).json({ error: 'An active membership is required for private messages.' });
+      return;
+    }
     const settings = getChatSettings();
     if (!settings.dmEnabled) {
       res.status(403).json({
@@ -1984,6 +1991,10 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   });
 
   router.get('/chat/dm/with/:userId', requireAuth, (req: AuthedChatRequest, res: Response) => {
+    if (req.authUser!.roleSlug === 'member' && !getEffectiveChatMemberPlan(req.authUser!.id).isActive) {
+      res.status(403).json({ error: 'An active membership is required for private messages.' });
+      return;
+    }
     const settings = getChatSettings();
     if (!settings.dmEnabled) {
       res.status(403).json({ error: 'Member-to-member private messages are disabled.' });
@@ -2012,6 +2023,10 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   });
 
   router.post('/chat/dm/with/:userId', requireAuth, (req: AuthedChatRequest, res: Response) => {
+    if (req.authUser!.roleSlug === 'member' && !getEffectiveChatMemberPlan(req.authUser!.id).isActive) {
+      res.status(403).json({ error: 'An active membership is required for private messages.' });
+      return;
+    }
     const settings = getChatSettings();
     if (!settings.dmEnabled) {
       res.status(403).json({ error: 'Member-to-member private messages are disabled.' });
@@ -2019,6 +2034,11 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     }
     const me = req.authUser!.id;
     const other = String(req.params.userId);
+    const target = db.prepare("SELECT r.slug as role_slug FROM user_accounts ua JOIN roles r ON r.id = ua.role_id WHERE ua.id = ? AND ua.account_status = 'active' LIMIT 1").get(other) as { role_slug: string } | undefined;
+    if (!target || other === me) {
+      res.status(404).json({ error: 'Recipient not found.' });
+      return;
+    }
     const body = sanitizeText(req.body?.body, 1500);
     if (!body) {
       res.status(400).json({ error: 'Message text is required.' });
@@ -2062,6 +2082,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const ent = req.authUser!.roleSlug === 'member'
       ? getEffectiveChatMemberPlan(req.authUser!.id)
       : { planSlug: 'premium', isActive: true };
+    const canJoinPaid = canJoinLiveVideoRooms(req.authUser!.id, req.authUser!.roleSlug, req.authUser!.permissions);
 
     const rows = db
       .prepare(
@@ -2080,12 +2101,15 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
     const visible = rows.filter((r) => {
       if (isHost) return true;
-      if (!ent.isActive) return false;
+      if (!ent.isActive && !canJoinPaid) return false;
       const plans = safeParseJson<string[]>(r.allowed_plan_slugs, ['free_trial', 'standard', 'premium']);
       return plans.includes(ent.planSlug);
     });
 
     res.json({
+      liveClassesLocked: !canJoinPaid,
+      liveClassesLockMessage: canJoinPaid ? null : LIVE_CLASSES_PAID_ONLY_MESSAGE,
+      upgradeTab: canJoinPaid ? null : 'pricing',
       liveClasses: visible.map((r) => ({
         id: r.id,
         courseId: r.course_id,
@@ -2102,7 +2126,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         timezone: String(r.timezone || 'Africa/Lusaka'),
         allowedPlanSlugs: safeParseJson<string[]>(r.allowed_plan_slugs, []),
         status: r.status,
-        stream: resolveLiveStreamDescriptor(r, { revealJoinUrl: isHost }),
+        stream: resolveLiveStreamDescriptor(r, { revealJoinUrl: canJoinPaid, hostAlways: isHost }),
+        canJoin: canJoinPaid,
         isHost,
         qaMode: Boolean(r.qa_mode),
         slowModeSeconds: Number(r.slow_mode_seconds || 0),
@@ -2244,6 +2269,10 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       return;
     }
     const isHostJoin = req.authUser!.roleSlug === 'developer' || req.authUser!.permissions.includes('chat.live_classes');
+    if (!canJoinLiveVideoRooms(userId, req.authUser!.roleSlug, req.authUser!.permissions)) {
+      res.status(403).json({ error: LIVE_CLASSES_PAID_ONLY_MESSAGE, liveClassesLocked: true, upgradeTab: 'pricing' });
+      return;
+    }
     if (req.authUser!.roleSlug === 'member') {
       const entJ = getEffectiveChatMemberPlan(userId);
       const plansJ = safeParseJson<string[]>(liveRow.allowed_plan_slugs, []);
@@ -2256,7 +2285,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         return;
       }
     }
-    const streamJ = resolveLiveStreamDescriptor(liveRow, { revealJoinUrl: isHostJoin });
+    const streamJ = resolveLiveStreamDescriptor(liveRow, { revealJoinUrl: true, hostAlways: isHostJoin });
     if (!streamJ.joinUrl) {
       res.status(409).json({ error: 'This class opens 15 minutes before the start time.', joinOpensAt: streamJ.joinOpensAt });
       return;
