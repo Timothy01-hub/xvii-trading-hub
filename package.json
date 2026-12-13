@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "xvii-trading-hub",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,7 +9,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "deploy": "vite build && wrangler deploy",
+    "cf:dev": "vite build && wrangler dev"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -27,15 +30,17 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.27.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.173.1"
   }
 }

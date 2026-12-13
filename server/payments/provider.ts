@@ -1,4 +1,10 @@
 import crypto from 'node:crypto';
+// Generated lazily (Cloudflare Workers forbid random generation at module load)
+const ephemeralSecrets: Record<string, string> = {};
+function ephemeralSecret(name: string): string {
+  return (ephemeralSecrets[name] ??= crypto.randomBytes(32).toString('hex'));
+}
+
 
 export type PaymentMethodType = 'airtel_money' | 'mtn_money' | 'bank_card';
 export type ProviderPaymentStatus = 'pending' | 'succeeded' | 'failed' | 'cancelled' | 'expired';
@@ -77,10 +83,9 @@ export class ProviderUnavailableError extends Error {
   }
 }
 
-const EPHEMERAL_WEBHOOK_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function getPaymentWebhookSecret(): string {
-  return process.env.PAYMENT_WEBHOOK_SECRET || EPHEMERAL_WEBHOOK_SECRET;
+  return process.env.PAYMENT_WEBHOOK_SECRET || ephemeralSecret('webhook');
 }
 
 export function signWebhookPayload(rawJson: string): string {

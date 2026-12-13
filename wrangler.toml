@@ -1,0 +1,49 @@
+# Cloudflare Worker for XVII Trading Hub (deployed by Workers Builds on push to main)
+name = "xvii-trading-hub"
+main = "worker/index.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+# The server code imports 'express' and 'node:sqlite'; on Workers these resolve to small
+# compatible shims (Durable Object SQLite storage + fetch-based router). Node dev is unchanged.
+[alias]
+"express" = "./worker/express-shim.ts"
+"node:sqlite" = "./worker/sqlite-shim.ts"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/admin-login", "/wp-admin", "/wp-login.php", "/administrator"]
+
+[[durable_objects.bindings]]
+name = "APP"
+class_name = "XviiApp"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["XviiApp"]
+
+[triggers]
+crons = ["* * * * *"]   # scheduled courses, payment reconciliation, signals, 6-hourly subscription check
+
+[observability]
+enabled = true
+
+[vars]
+NODE_ENV = "production"
+APP_URL = "https://xvii-trading-hub.timothymuzumbwe.workers.dev"
+SUPABASE_URL = "https://wmodyetkvtkeklciqqvw.supabase.co"
+VITE_SUPABASE_URL = "https://wmodyetkvtkeklciqqvw.supabase.co"
+TRUST_CLOUDFLARE_PROXY = "true"
+PAYMENT_PROVIDER = "mock"          # sandbox only; no live mobile money
+VIDEO_PROVIDER = "supabase_storage"
+SUPABASE_LESSONS_BUCKET = "lesson-media-private"
+SMS_FALLBACK_ENABLED = "false"
+VAPID_SUBJECT = "mailto:ops@xviitrading.zm"
+# Secrets (set with "wrangler secret put" / dashboard, never in this file):
+#   SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SESSION_SIGNING_SECRET, KYC_URL_SIGNING_SECRET,
+#   DEVELOPER_BOOTSTRAP_SECRET, MEDIA_URL_SIGNING_SECRET, CRON_JOB_SECRET, PAYMENT_WEBHOOK_SECRET,
+#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, and later IPQUALITYSCORE_API_KEY, SMS_*, PAYMENT_API_*.

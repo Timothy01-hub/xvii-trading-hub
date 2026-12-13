@@ -237,3 +237,26 @@ Add these variables to `.env` (or your hosting Secrets panel) and your Supabase 
 
 
 
+
+
+---
+
+## Cloudflare Workers deployment (production)
+
+Live URL: https://xvii-trading-hub.timothymuzumbwe.workers.dev
+
+- **Auto-deploy:** Cloudflare Workers Builds watches `main` on `Timothy01-hub/xvii-trading-hub`
+  and runs `npm run build` then `npx wrangler deploy` on every push.
+- **Frontend:** the `vite build` output in `dist/` is served by Workers Static Assets (SPA fallback, `public/_headers`).
+- **API:** `worker/index.ts` routes `/api/*` (and the decoy admin paths) to one Durable Object (`XviiApp`)
+  that runs the same Express-style routers from `server/`. Two build-time aliases in `wrangler.toml`
+  make that work without changing the server code: `express` -> `worker/express-shim.ts` (fetch-based
+  router) and `node:sqlite` -> `worker/sqlite-shim.ts` (the Durable Object's built-in, persistent SQLite).
+- **Background jobs** (signals, scheduled courses, payment reconciliation, subscription checks) run from a
+  1-minute Cron Trigger plus a 5-second Durable Object alarm while the app is in use.
+- **Supabase** (project `wmodyetkvtkeklciqqvw`, eu-west-1) holds the Postgres schema from `supabase/migrations`
+  and the private Storage buckets (`kyc-documents`, `lesson-media-private`). The server uses Storage once
+  `SUPABASE_SERVICE_ROLE_KEY` is set; until then KYC/lesson uploads are refused on Workers instead of being lost.
+- **Health:** `/api/health` (liveness) and `/api/health/deep` (Durable Object SQLite + Supabase reachability).
+- Non-secret vars live in `wrangler.toml [vars]`; secrets are set on the Worker (dashboard or `wrangler secret put`).
+- Local Node dev (`npm run dev`) is unchanged and still uses `node:sqlite` + Express on port 3000.

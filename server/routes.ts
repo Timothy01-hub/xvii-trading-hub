@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { NextFunction, Request, Response, Router } from 'express';
 import express from 'express';
-import { db, getSupabaseAdmin, KYC_STORAGE_ROOT, uid } from './db.ts';
+import { db, getSupabaseAdmin, IS_CLOUDFLARE_WORKER, KYC_STORAGE_ROOT, uid } from './db.ts';
 import {
   checkRateLimit,
   evaluateIpAndLocation,
@@ -1191,6 +1191,13 @@ export function createFoundationRouter(): Router {
       res.status(409).json({
         error: 'This National Registration Card (NRC) number is already linked to another account. Duplicate free trials are not permitted.',
       });
+      return;
+    }
+
+    if (IS_CLOUDFLARE_WORKER && !getSupabaseAdmin()) {
+      // No durable private disk on Cloudflare Workers: refuse rather than silently losing ID documents
+      logErrorToDb('kyc.storage', 'error', 'Supabase Storage is not configured (SUPABASE_SERVICE_ROLE_KEY missing)', null, {}, req.authUser!.id);
+      res.status(503).json({ error: 'Secure document storage is being configured. Please try again later.' });
       return;
     }
 

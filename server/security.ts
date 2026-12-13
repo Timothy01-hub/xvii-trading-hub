@@ -1,16 +1,20 @@
 import crypto from 'node:crypto';
 import type { Request } from 'express';
 import { db, uid } from './db.ts';
+// Generated lazily (Cloudflare Workers forbid random generation at module load)
+const ephemeralSecrets: Record<string, string> = {};
+function ephemeralSecret(name: string): string {
+  return (ephemeralSecrets[name] ??= crypto.randomBytes(32).toString('hex'));
+}
 
-const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-const EPHEMERAL_KYC_SECRET = crypto.randomBytes(32).toString('hex');
+
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SIGNING_SECRET || EPHEMERAL_SESSION_SECRET;
+  return process.env.SESSION_SIGNING_SECRET || ephemeralSecret('session');
 }
 
 function getKycSecret(): string {
-  return process.env.KYC_URL_SIGNING_SECRET || EPHEMERAL_KYC_SECRET;
+  return process.env.KYC_URL_SIGNING_SECRET || ephemeralSecret('kyc');
 }
 
 export function hashPassword(password: string): string {

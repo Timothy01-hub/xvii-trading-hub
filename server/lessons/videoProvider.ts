@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LESSONS_MEDIA_ROOT, getSupabaseAdmin, uid } from '../db.ts';
+import { IS_CLOUDFLARE_WORKER, LESSONS_MEDIA_ROOT, getSupabaseAdmin, uid } from '../db.ts';
 
 export type MediaType = 'video' | 'pdf' | 'image';
 export type VideoProviderType = 'cloudflare_stream' | 'supabase_storage' | 'local_private';
@@ -242,6 +242,9 @@ export async function storePrivateLessonMedia(params: {
   }
 
   // 3. Local encrypted/private directory fallback for sandbox/development
+  if (IS_CLOUDFLARE_WORKER) {
+    throw new Error('Private lesson media storage is not configured (set SUPABASE_SERVICE_ROLE_KEY or Cloudflare Stream credentials).');
+  }
   const fullPath = path.resolve(LESSONS_MEDIA_ROOT, assetKey);
   if (!fullPath.startsWith(LESSONS_MEDIA_ROOT + path.sep)) {
     throw new Error('Unsafe storage path rejected.');

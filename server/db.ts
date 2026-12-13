@@ -4,18 +4,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
-const PRIVATE_KYC_DIR = path.resolve(process.cwd(), '.private-kyc-storage');
-const PRIVATE_LESSONS_MEDIA_DIR = path.resolve(process.cwd(), '.private-lessons-storage');
+/**
+ * True when running inside the Cloudflare Worker / Durable Object build (see worker/).
+ * There the SQLite database is the Durable Object's built-in SQLite storage and the
+ * local filesystem is ephemeral, so private files must go to Supabase Storage.
+ */
+export const IS_CLOUDFLARE_WORKER =
+  typeof navigator !== 'undefined' && (navigator as { userAgent?: string }).userAgent === 'Cloudflare-Workers';
 
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-if (!fs.existsSync(PRIVATE_KYC_DIR)) {
-  fs.mkdirSync(PRIVATE_KYC_DIR, { recursive: true });
-}
-if (!fs.existsSync(PRIVATE_LESSONS_MEDIA_DIR)) {
-  fs.mkdirSync(PRIVATE_LESSONS_MEDIA_DIR, { recursive: true });
+const BASE_DIR = IS_CLOUDFLARE_WORKER ? '/tmp' : process.cwd();
+const DATA_DIR = path.resolve(BASE_DIR, '.data');
+const PRIVATE_KYC_DIR = path.resolve(BASE_DIR, '.private-kyc-storage');
+const PRIVATE_LESSONS_MEDIA_DIR = path.resolve(BASE_DIR, '.private-lessons-storage');
+
+for (const dir of [DATA_DIR, PRIVATE_KYC_DIR, PRIVATE_LESSONS_MEDIA_DIR]) {
+  try {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+  } catch {
+    // Read-only or ephemeral filesystem (Cloudflare Workers): private files use Supabase Storage instead
+  }
 }
 
 export const KYC_STORAGE_ROOT = PRIVATE_KYC_DIR;
