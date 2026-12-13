@@ -53,3 +53,9 @@ Allowed imports in `server/**` and `worker/**` (anything else fails the build gu
 ## 7. Before pushing
 - GitHub `main` is the source of truth. Before editing or pushing, sync/pull the latest `main` from GitHub (in AI Studio: use the GitHub sync / pull option). Never force-push and never overwrite files you did not mean to change.
 - Before pushing, run `npm run typecheck` and `npm run build`; both must pass.
+
+## If the build says the safety-check fingerprint doesn't match
+
+Only needed when `scripts/prebuild-guard.mjs` was edited on purpose; normal app changes never need it. In the Cloudflare build log it shows as `scripts/prebuild-guard.mjs: FAILED` / `computed checksum did NOT match`, and nothing is deployed.
+To fix: copy the new SHA-256 from GitHub → Actions → latest "guard" run → step "Print safety-check fingerprint" (or run `sha256sum scripts/prebuild-guard.mjs`). Then in Cloudflare: Workers & Pages → xvii-trading-hub → Settings → Build, replace the old hash with the new one in BOTH the Build command and the Deploy command (keep the rest of each command unchanged), save, and Retry build (Deployments → ... → Retry build) or push again.
+Only do this if the owner or Gemini changed the guard on purpose. Full steps: README.md.

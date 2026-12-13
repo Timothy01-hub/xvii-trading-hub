@@ -265,3 +265,43 @@ Live URL: https://xvii-trading-hub.timothymuzumbwe.workers.dev
 - Local Node dev (`npm run dev`) is unchanged and still uses `node:sqlite` + Express on port 3000.
 
 > Note: GitHub main is the source of truth. The Google AI Studio copy of this app is behind GitHub since the Cloudflare/Supabase work; pull from GitHub before editing or pushing from AI Studio.
+
+## If the build says the safety-check fingerprint doesn't match
+
+Cloudflare checks that the safety-check file `scripts/prebuild-guard.mjs` has not been changed without permission. It does this with a "fingerprint" (a SHA-256 hash, a 64-character code made of letters and numbers) that is stored in the Cloudflare build settings.
+
+**When this happens.** Only when `scripts/prebuild-guard.mjs` was edited. Normal app changes (pages, lessons, styling, new features in `src/` or `server/`) never need this.
+
+**How it shows up.** In the Cloudflare build log for `xvii-trading-hub`, the build stops near the start with a line like:
+
+```
+scripts/prebuild-guard.mjs: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+```
+
+(If the file was deleted, the log says `FAILED open or read` instead.) Nothing is deployed; the last working version of the site stays live.
+
+**Step 1 - Get the new fingerprint (no terminal needed).** Pick one:
+- **GitHub:** open the repository on GitHub → tab **Actions** → open the latest run of the **guard** workflow → click the job **guard** → open the step **"Print safety-check fingerprint ..."**. Copy the 64-character code after `Guard file fingerprint (SHA-256):`.
+- **Cloudflare:** if the guard file was edited but is fine otherwise, the build log of an *earlier* run will not have the new value, so use GitHub, or:
+- **Terminal:** in the project folder run `sha256sum scripts/prebuild-guard.mjs` and copy the 64-character code.
+
+**Step 2 - Update Cloudflare.** In the Cloudflare dashboard go to **Workers & Pages → xvii-trading-hub → Settings → Build** (the Build settings section). Replace the old fingerprint with the new one in **both** the **Build command** and the **Deploy command**, then save.
+
+Build command:
+
+```
+echo "<NEW_HASH>  scripts/prebuild-guard.mjs" | sha256sum -c - && node scripts/prebuild-guard.mjs && npm run build && node scripts/prebuild-guard.mjs --post
+```
+
+Deploy command:
+
+```
+echo "<NEW_HASH>  scripts/prebuild-guard.mjs" | sha256sum -c - && node scripts/prebuild-guard.mjs --post && npx wrangler deploy
+```
+
+Replace only `<NEW_HASH>` in each command (without the `<` `>`) and leave everything else exactly as it is. Settings saved here apply to the next build, and also when a build is retried.
+
+**Step 3 - Run the build again.** In the Worker, open **Deployments** (build history), select the ellipses (**...**) next to the failed build and choose **Retry build** (or use **Retry build** on the Build Details page). You can also push a new commit to `main`.
+
+> **Warning:** Only update the fingerprint if **you or Gemini changed `scripts/prebuild-guard.mjs` on purpose**. If the file changed and nobody knows why, do not update it; ask first, because the change may have weakened or removed the safety check.

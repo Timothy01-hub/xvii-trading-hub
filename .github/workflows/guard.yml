@@ -28,3 +28,8 @@ jobs:
       - run: npm run build
       - name: Build guard (post-build output, same as Cloudflare deploy command, step 1)
         run: node scripts/prebuild-guard.mjs --post
+      - name: Print safety-check fingerprint (SHA-256 of scripts/prebuild-guard.mjs) - copy this value if Cloudflare says the fingerprint does not match
+        run: |
+          HASH="$(sha256sum scripts/prebuild-guard.mjs | cut -d' ' -f1)"
+          echo "Guard file fingerprint (SHA-256): $HASH"
+          echo "::notice title=Safety-check fingerprint::scripts/prebuild-guard.mjs SHA-256 = $HASH"
