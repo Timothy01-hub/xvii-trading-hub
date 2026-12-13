@@ -52,9 +52,9 @@ export function AuthPortal({
     }
     setLoading(true);
     try {
-      const res = await apiFetch<{ sent: boolean; message: string; previewOtp?: string }>('/api/auth/request-otp', {
+      const res = await apiFetch<{ sent: boolean; message: string; channel?: 'sms' | 'email' | 'preview'; maskedEmail?: string; previewOtp?: string }>('/api/auth/request-otp', {
         method: 'POST',
-        body: { phoneNumber, purpose },
+        body: { phoneNumber, purpose, googleEmail: googleEmail.trim() || undefined },
       });
       setOtpSent(true);
       setPreviewOtp(res.previewOtp || null);
@@ -352,7 +352,7 @@ export function AuthPortal({
                       onClick={() => handleRequestOtp(mode === 'signup' ? 'signup' : mode === 'recover' ? 'recovery' : 'login')}
                       className="px-4 h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-xs font-medium text-[var(--text-primary)] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
                     >
-                      {otpSent ? 'Resend OTP' : 'Send SMS Code'}
+                      {otpSent ? 'Resend code' : 'Send code'}
                     </button>
                   )}
                 </div>

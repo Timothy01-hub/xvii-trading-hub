@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { NextFunction, Request, Response, Router } from 'express';
 import express from 'express';
+import { randomInt } from 'node:crypto';
+import { deliverOtp } from './otp-delivery.ts';
 import { db, getSupabaseAdmin, IS_CLOUDFLARE_WORKER, KYC_STORAGE_ROOT, uid } from './db.ts';
 import {
   checkRateLimit,
@@ -513,7 +515,7 @@ export function createFoundationRouter(): Router {
     }
   });
 
-  router.post('/auth/request-otp', (req: Request, res: Response) => {
+  router.post('/auth/request-otp', async (req: Request, res: Response) => {
     const ctx = extractClientContext(req);
     const phone = normalizeZambianPhone(sanitizeText(req.body?.phoneNumber, 30));
     const purpose = req.body?.purpose === 'login' || req.body?.purpose === 'recovery' ? req.body.purpose : 'signup';
@@ -546,24 +548,62 @@ export function createFoundationRouter(): Router {
       return;
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const code = String(randomInt(100000, 1000000));
     const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+    const challengeId = uid();
 
-    db.prepare(`
-      INSERT INTO otp_challenges (id, phone_number, purpose, otp_hash, expires_at, ip_address)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(uid(), phone, purpose, sha256(code), expiresAt, ctx.ip);
+    db.prepare('INSERT INTO otp_challenges (id, phone_number, purpose, otp_hash, expires_at, ip_address) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(challengeId, phone, purpose, sha256(code), expiresAt, ctx.ip);
 
     logActivity(null, 'otp_requested', 'auth', { phone, purpose }, ctx.ip, ctx.deviceFingerprint);
 
-    const hasSmsProvider = Boolean(process.env.SMS_PROVIDER && process.env.SMS_API_KEY);
+    // Email fallback address: for sign-up it is the email typed on the form; for login/recovery only the
+    // address already stored on the account is used (never an address supplied with the request).
+    let fallbackEmail = '';
+    if (purpose === 'signup') {
+      const typed = sanitizeText(req.body?.googleEmail, 200).toLowerCase();
+      if (isValidEmail(typed)) fallbackEmail = typed;
+    } else {
+      const row = db.prepare('SELECT google_email FROM user_accounts WHERE phone_number = ? LIMIT 1').get(phone) as { google_email: string } | undefined;
+      fallbackEmail = row?.google_email || '';
+    }
+
+    const env = process.env as Record<string, string | undefined>;
+    const providerConfigured = Boolean((env.AT_USERNAME && env.AT_API_KEY) || env.RESEND_API_KEY || env.NOTIFY_WEBHOOK);
+    if (!providerConfigured && process.env.NODE_ENV !== 'production') {
+      // Local development only: no gateways wired in, so show the code in the UI.
+      res.json({ sent: true, channel: 'preview', message: 'Verification code generated (development preview).', previewOtp: code });
+      return;
+    }
+
+    let result: Awaited<ReturnType<typeof deliverOtp>>;
+    try {
+      result = await deliverOtp(env, phone, fallbackEmail, code);
+    } catch {
+      result = { ok: false, smsTried: true, smsFailed: 'delivery_error' };
+    }
+
+    if (!result.ok) {
+      // Nothing was delivered: make sure the challenge cannot be used silently.
+      db.prepare("UPDATE otp_challenges SET consumed_at = datetime('now') WHERE id = ?").run(challengeId);
+      logActivity(null, 'otp_delivery_failed', 'auth', { phone, purpose, smsFailed: result.smsFailed || null, hadEmail: Boolean(fallbackEmail) }, ctx.ip, ctx.deviceFingerprint);
+      res.status(503).json({
+        error: fallbackEmail
+          ? 'We could not send your verification code by SMS or email right now. Please try again later.'
+          : 'We could not send your verification code by SMS right now. Enter your email address and try again, or try later.',
+      });
+      return;
+    }
+
+    logActivity(null, 'otp_delivered', 'auth', { phone, purpose, channel: result.channel, smsFailed: result.smsFailed || null }, ctx.ip, ctx.deviceFingerprint);
     res.json({
       sent: true,
-      message: hasSmsProvider
-        ? 'A 6-digit verification code has been sent via SMS.'
-        : 'Verification code generated. Configure SMS_PROVIDER for live SMS delivery.',
-      // Shown only when no live SMS gateway is wired in preview
-      previewOtp: !hasSmsProvider && process.env.NODE_ENV !== 'production' ? code : undefined,
+      channel: result.channel,
+      maskedEmail: result.channel === 'email' ? result.maskedEmail : undefined,
+      message:
+        result.channel === 'sms'
+          ? 'A 6-digit verification code has been sent by SMS.'
+          : 'We could not send an SMS, so the 6-digit code was emailed to ' + result.maskedEmail + '.',
     });
   });
 
