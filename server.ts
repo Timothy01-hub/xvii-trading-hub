@@ -4,6 +4,7 @@ import path from 'node:path';
 import { initDatabase } from './server/db.ts';
 import { createFoundationRouter } from './server/routes.ts';
 import { runDailySubscriptionCheckJob, runReconciliationJob } from './server/payments/service.ts';
+import { runChatRetentionCleanup } from './server/chat/service.ts';
 import { publishDueScheduledCourses } from './server/lessons/service.ts';
 import { runSignalsBackgroundJobs } from './server/signals/service.ts';
 import { extractClientContext, logErrorToDb, recordAttackAndMaybeBlock } from './server/security.ts';
@@ -42,6 +43,11 @@ async function startServer() {
       runDailySubscriptionCheckJob();
     } catch (err) {
       logErrorToDb('scheduler.daily_sub', 'warn', String(err), null, {});
+    }
+    try {
+      runChatRetentionCleanup();
+    } catch (err) {
+      logErrorToDb('scheduler.chat_retention', 'warn', String(err), null, {});
     }
   }, 6 * 3600_000);
 

@@ -13,6 +13,7 @@ import { runDailySubscriptionCheckJob, runReconciliationJob } from '../server/pa
 import { publishDueScheduledCourses } from '../server/lessons/service.ts';
 import { runSignalsBackgroundJobs } from '../server/signals/service.ts';
 import { logErrorToDb } from '../server/security.ts';
+import { runChatRetentionCleanup } from '../server/chat/service.ts';
 
 interface Env {
   APP: DurableObjectNamespace<XviiApp>;
@@ -96,6 +97,11 @@ export class XviiApp extends DurableObject<Env> {
           runDailySubscriptionCheckJob();
         } catch (err) {
           logErrorToDb('scheduler.daily_sub', 'warn', String(err), null, {});
+        }
+        try {
+          runChatRetentionCleanup();
+        } catch (err) {
+          logErrorToDb('scheduler.chat_retention', 'warn', String(err), null, {});
         }
       }
     }

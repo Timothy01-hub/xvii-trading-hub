@@ -46,9 +46,12 @@ Allowed imports in `server/**` and `worker/**` (anything else fails the build gu
 - Keep `PAYMENT_PROVIDER = "mock"` (sandbox) until the owner says otherwise. Never switch to live mobile money.
 - Never send real SMS or push messages from tests.
 
-## 6. Parked chat module
-- `server/chat/routes.ts` is unfinished: it imports `./filter.ts`, `./service.ts` and `CHAT_ATTACHMENTS_ROOT`, which do not exist yet. Nothing imports it, and it is excluded from type-checking and from the Worker bundle. AI Studio may also add `server/chat/service.ts` / `filter.ts`; that is fine while nothing outside `server/chat` imports them (the whole folder stays excluded). Do not import them from the rest of the app until the module is finished. `server/db.ts` exports a path-only stub `CHAT_ATTACHMENTS_ROOT` so a stray chat file cannot crash `npm run dev`; on the Worker, attachments must use Supabase Storage, not that path.
-- To finish it: write the missing files, follow section 3 (no local disk for attachments; use Supabase Storage), mount it from `createFoundationRouter()`, then remove `"server/chat"` from `tsconfig.json` `exclude` and run `npm run typecheck` and `npm run build`. Do not delete it unless the owner asks.
+## 6. Chat, support & live classes module (finished)
+- Lives in ` server/chat/` (` routes.ts`, ` service.ts`, ` filter.ts`), mounted from ` createFoundationRouter()` and type-checked like the rest. Data is in DO SQLite (tables created in ` initChatTables()` in ` server/db.ts`); Supabase mirrors it in ` supabase/migrations/0007_chat_and_live_classes.sql` with RLS on.
+- Chat images go ONLY to the private Supabase bucket ` chat-attachments-private` and are served through short-lived signed tokens. Never write chat files to local disk; ` CHAT_ATTACHMENTS_ROOT` is gone, do not bring it back.
+- Moderation (profanity, links, phone numbers, emails, scam phrases, report, mute/timeout/kick/ban) is in ` filter.ts`/` service.ts`. Don't weaken it. Real-time is SSE at ` /api/chat/stream` (room-filtered) with 20s polling fallback in the UI.
+- Live classes use free Jitsi Meet rooms (` meet.jit.si`, opened in a new tab). Paid providers stay OFF (` LIVE_CLASS_PAID_PROVIDER_ENABLED` unset). Member-to-member DMs stay OFF unless the owner says otherwise.
+- Run ` npm test` (node:test via tsx, temp SQLite, no network) after changing chat code.
 
 ## 7. Before pushing
 - GitHub `main` is the source of truth. Before editing or pushing, sync/pull the latest `main` from GitHub (in AI Studio: use the GitHub sync / pull option). Never force-push and never overwrite files you did not mean to change.

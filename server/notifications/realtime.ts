@@ -5,7 +5,16 @@ export type RealtimeEventType =
   | 'signal_released'
   | 'signal_updated'
   | 'chart_alert_updated'
-  | 'notification_created';
+  | 'notification_created'
+  | 'chat_typing'
+  | 'chat_message_created'
+  | 'chat_message_updated'
+  | 'chat_message_deleted'
+  | 'chat_room_updated'
+  | 'chat_reaction_updated'
+  | 'support_message_created'
+  | 'dm_message_created'
+  | 'live_class_updated';
 
 export interface RealtimeEnvelope {
   type: RealtimeEventType;

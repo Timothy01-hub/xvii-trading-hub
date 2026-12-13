@@ -13,6 +13,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
     "deploy": "vite build && wrangler deploy",
     "cf:dev": "vite build && wrangler dev"
   },

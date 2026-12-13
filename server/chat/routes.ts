@@ -1,12 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { Buffer } from 'node:buffer';
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { CHAT_ATTACHMENTS_ROOT, db, uid } from '../db.ts';
+import { db, uid } from '../db.ts';
 import { broadcastRealtimeEvent, subscribeRealtimeEvents } from '../notifications/realtime.ts';
 import { enqueueNotificationsForUsers } from '../notifications/service.ts';
 import { extractClientContext, logActivity, logErrorToDb } from '../security.ts';
 import { sanitizeText } from '../validators.ts';
 import {
+  createChatAttachmentSignedUrl,
   createSignedChatAttachmentToken,
   evaluateMessageSafety,
   scanAndStorePrivateChatImage,
@@ -17,7 +17,10 @@ import {
   canUserAccessRoom,
   escalateRepeatOffenderToDeveloper,
   getActiveChatBanOrMute,
+  generateJitsiRoomName,
   getChatSettings,
+  getCommunityRules,
+  paidLiveProviderEnabled,
   getEffectiveChatMemberPlan,
   logChatActivity,
   resolveLiveStreamDescriptor,
@@ -38,6 +41,18 @@ export interface ChatRouterDeps {
   requireAuth: (req: AuthedChatRequest, res: Response, next: NextFunction) => void;
   requirePermission: (code: string) => (req: AuthedChatRequest, res: Response, next: NextFunction) => void;
   requireDeveloper: (req: AuthedChatRequest, res: Response, next: NextFunction) => void;
+}
+
+function communityRulesRow() {
+  const r = getCommunityRules();
+  return {
+    version: r.version,
+    title: r.title,
+    risk_warning: r.riskWarning,
+    content: r.content,
+    is_draft_for_legal_review: r.isDraftForLegalReview ? 1 : 0,
+    updated_at: null,
+  };
 }
 
 const PER_USER_BURST_CACHE = new Map<string, number[]>();
@@ -204,6 +219,10 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
     });
+    res.flushHeaders?.();
+    const roleSlugForStream = req.authUser!.roleSlug;
+    const permsForStream = req.authUser!.permissions;
+    const isSupportViewer = roleSlugForStream === 'developer' || permsForStream.includes('chat.support');
 
     let missedMessages = 0;
     if (since) {
@@ -229,6 +248,13 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         return;
       }
       if (evt.targetUserId && evt.targetUserId !== userId) {
+        return;
+      }
+      const evtRoomId = typeof evt.payload?.roomId === 'string' ? evt.payload.roomId : null;
+      if (evtRoomId && !canUserAccessRoom(userId, roleSlugForStream, permsForStream, evtRoomId).allowed) {
+        return;
+      }
+      if (evt.type === 'support_message_created' && !isSupportViewer && evt.payload?.memberUserId !== userId) {
         return;
       }
       sendPacket({
@@ -260,12 +286,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       .prepare(`SELECT chat_display_name, low_data_mode FROM user_accounts WHERE id = ? LIMIT 1`)
       .get(userId) as { chat_display_name: string | null; low_data_mode: number } | undefined;
 
-    const rulesDoc = db
-      .prepare(
-        `SELECT version, title, risk_warning, content, is_draft_for_legal_review, updated_at
-         FROM legal_documents WHERE doc_type = 'community_rules' AND is_current = 1 LIMIT 1`
-      )
-      .get() as Record<string, unknown> | undefined;
+    const rulesDoc = communityRulesRow() as Record<string, unknown> | undefined;
 
     const acceptance = db
       .prepare(`SELECT rules_version, accepted_at FROM chat_rules_acceptances WHERE user_id = ? LIMIT 1`)
@@ -305,9 +326,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   router.post('/chat/rules/accept', requireAuth, (req: AuthedChatRequest, res: Response) => {
     const userId = req.authUser!.id;
     const ctx = extractClientContext(req);
-    const rulesDoc = db
-      .prepare(`SELECT version FROM legal_documents WHERE doc_type = 'community_rules' AND is_current = 1 LIMIT 1`)
-      .get() as { version: string } | undefined;
+    const rulesDoc = communityRulesRow() as { version: string } | undefined;
     const version = rulesDoc?.version || '1.0-draft';
 
     db.prepare(
@@ -574,9 +593,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
           .all(roomId) as Array<Record<string, unknown>>)
       : [];
 
-    const rulesDoc = db
-      .prepare(`SELECT risk_warning FROM legal_documents WHERE doc_type = 'community_rules' AND is_current = 1 LIMIT 1`)
-      .get() as { risk_warning: string } | undefined;
+    const rulesDoc = communityRulesRow() as { risk_warning: string } | undefined;
 
     res.json({
       serverNow: new Date().toISOString(),
@@ -633,9 +650,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         return;
       }
 
-      const rulesDoc = db
-        .prepare(`SELECT version FROM legal_documents WHERE doc_type = 'community_rules' AND is_current = 1 LIMIT 1`)
-        .get() as { version: string } | undefined;
+      const rulesDoc = communityRulesRow() as { version: string } | undefined;
       const acc = db
         .prepare(`SELECT rules_version FROM chat_rules_acceptances WHERE user_id = ? LIMIT 1`)
         .get(userId) as { rules_version: string } | undefined;
@@ -739,9 +754,9 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         .prepare(
           `SELECT id FROM chat_messages
            WHERE room_id = ? AND user_id = ? AND LOWER(body) = LOWER(?)
-             AND created_at >= datetime('now', '-60 seconds') LIMIT 1`
+             AND created_at >= ? LIMIT 1`
         )
-        .get(roomId, userId, body);
+        .get(roomId, userId, body, new Date(Date.now() - 60_000).toISOString());
       if (recentDup) {
         res.status(429).json({ error: 'Duplicate message blocked. Please avoid repeating the exact same message.' });
         return;
@@ -1144,7 +1159,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
   // --------------------------------------------------------------------------
   // 5. PRIVATE IMAGE ATTACHMENTS (SAFE SCAN + SHORT-LIVED SIGNED ACCESS)
   // --------------------------------------------------------------------------
-  router.post('/chat/attachments/upload', requireAuth, (req: AuthedChatRequest, res: Response) => {
+  router.post('/chat/attachments/upload', requireAuth, async (req: AuthedChatRequest, res: Response) => {
     const userId = req.authUser!.id;
     const roleSlug = req.authUser!.roleSlug;
     const settings = getChatSettings();
@@ -1167,7 +1182,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const mimeType = sanitizeText(req.body?.mimeType, 60);
     const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data : '';
 
-    const stored = scanAndStorePrivateChatImage({
+    const stored = await scanAndStorePrivateChatImage({
       userId,
       originalFilename,
       mimeType,
@@ -1184,7 +1199,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     db.prepare(
       `INSERT INTO chat_attachments (id, user_id, storage_bucket, storage_path, original_filename, mime_type, size_bytes, scan_status)
        VALUES (?, ?, 'chat-attachments-private', ?, ?, ?, ?, 'clean')`
-    ).run(attachmentId, userId, stored.storagePath, originalFilename, mimeType, stored.sizeBytes);
+    ).run(attachmentId, userId, stored.storagePath, originalFilename, stored.mimeType, stored.sizeBytes);
 
     res.status(201).json({
       attachment: {
@@ -1200,7 +1215,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     });
   });
 
-  router.get('/chat/attachments/:id/view', (req: Request, res: Response) => {
+  router.get('/chat/attachments/:id/view', async (req: Request, res: Response) => {
     const attId = String(req.params.id);
     const token = sanitizeText(req.query.token, 400);
     const check = verifySignedChatAttachmentToken(token, attId);
@@ -1217,15 +1232,17 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       return;
     }
 
-    const abs = path.resolve(CHAT_ATTACHMENTS_ROOT, String(att.storage_path));
-    if (!abs.startsWith(CHAT_ATTACHMENTS_ROOT + path.sep) || !fs.existsSync(abs)) {
+    const signed = await createChatAttachmentSignedUrl(String(att.storage_path), 120);
+    const upstream = signed ? await fetch(signed) : null;
+    if (!upstream || !upstream.ok) {
       res.status(404).json({ error: 'Attachment file not found.' });
       return;
     }
-
+    const bytes = Buffer.from(await upstream.arrayBuffer());
     res.setHeader('Content-Type', String(att.mime_type || 'application/octet-stream'));
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.sendFile(abs);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(bytes);
   });
 
   // --------------------------------------------------------------------------
@@ -1793,7 +1810,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
     broadcastRealtimeEvent({
       type: 'support_message_created',
-      payload: { conversationId: convId, messageId: msgId },
+      payload: { conversationId: convId, messageId: msgId, memberUserId: userId },
     });
 
     res.status(201).json({ id: convId });
@@ -1896,7 +1913,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
     broadcastRealtimeEvent({
       type: 'support_message_created',
-      payload: { conversationId: convId, messageId: msgId },
+      payload: { conversationId: convId, messageId: msgId, memberUserId: String(conv.member_user_id) },
     });
 
     res.status(201).json({ id: msgId, createdAt: nowIso });
@@ -1921,7 +1938,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
        WHERE id = ?`
     ).run(
       status || String(conv.status),
-      assignedStaffId !== undefined ? assignedStaffId : conv.assigned_staff_id,
+      assignedStaffId !== undefined ? assignedStaffId : ((conv.assigned_staff_id as string | null) ?? null),
       convId
     );
 
@@ -2085,7 +2102,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         timezone: String(r.timezone || 'Africa/Lusaka'),
         allowedPlanSlugs: safeParseJson<string[]>(r.allowed_plan_slugs, []),
         status: r.status,
-        stream: resolveLiveStreamDescriptor(r),
+        stream: resolveLiveStreamDescriptor(r, { revealJoinUrl: isHost }),
+        isHost,
         qaMode: Boolean(r.qa_mode),
         slowModeSeconds: Number(r.slow_mode_seconds || 0),
         muteAll: Boolean(r.mute_all),
@@ -2109,8 +2127,18 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const allowedPlanSlugs = Array.isArray(req.body?.allowedPlanSlugs)
       ? req.body.allowedPlanSlugs.map((s: unknown) => String(s))
       : ['free_trial', 'standard', 'premium'];
-    const streamProvider = req.body?.streamProvider === 'cloudflare_stream_live' ? 'cloudflare_stream_live' : 'external_link';
     const externalStreamUrl = sanitizeText(req.body?.externalStreamUrl, 500);
+    const requestedProvider = String(req.body?.streamProvider || 'jitsi');
+    const streamProvider =
+      requestedProvider === 'cloudflare_stream_live' && paidLiveProviderEnabled()
+        ? 'cloudflare_stream_live'
+        : requestedProvider === 'external_link' && /^https:\/\//.test(externalStreamUrl)
+          ? 'external_link'
+          : 'jitsi';
+    if (startsAt && Number.isNaN(new Date(startsAt).getTime())) {
+      res.status(400).json({ error: 'Scheduled date/time is not valid.' });
+      return;
+    }
 
     if (!title || !startsAt) {
       res.status(400).json({ error: 'Title and scheduled date/time are required.' });
@@ -2121,8 +2149,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     db.prepare(
       `INSERT INTO scheduled_live_classes (
          id, course_id, room_id, host_user_id, title, description, starts_at, duration_minutes,
-         allowed_plan_slugs, status, timezone, stream_provider, external_stream_url, qa_mode
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, 1)`
+         allowed_plan_slugs, status, timezone, stream_provider, external_stream_url, qa_mode, jitsi_room
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, 1, ?)`
     ).run(
       id,
       courseId,
@@ -2135,7 +2163,8 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       JSON.stringify(allowedPlanSlugs),
       timezone,
       streamProvider,
-      externalStreamUrl
+      externalStreamUrl,
+      streamProvider === 'jitsi' ? generateJitsiRoomName(title) : null
     );
 
     logActivity(req.authUser!.id, 'live_class_scheduled', 'chat', { id, title, startsAt });
@@ -2165,7 +2194,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       typeof req.body?.externalStreamUrl === 'string'
         ? sanitizeText(req.body.externalStreamUrl, 500)
         : String(existing.external_stream_url || '');
-    const endedAt = status === 'completed' ? new Date().toISOString() : existing.ended_at || null;
+    const endedAt = status === 'completed' ? new Date().toISOString() : ((existing.ended_at as string | null) || null);
 
     db.prepare(
       `UPDATE scheduled_live_classes
@@ -2193,9 +2222,45 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     res.json({ ok: true });
   });
 
+  router.get('/chat/live-classes/:id/attendance', requireAuth, requirePermission('chat.live_classes'), (req: AuthedChatRequest, res: Response) => {
+    const rows = db
+      .prepare(
+        `SELECT lca.user_id, lca.joined_at, lca.last_seen_at, COALESCE(ua.chat_display_name, ua.full_name) as name, r.slug as role_slug
+         FROM live_class_attendance lca JOIN user_accounts ua ON ua.id = lca.user_id JOIN roles r ON r.id = ua.role_id
+         WHERE lca.live_class_id = ? ORDER BY lca.joined_at ASC`
+      )
+      .all(String(req.params.id)) as Array<Record<string, unknown>>;
+    res.json({
+      attendance: rows.map((a) => ({ userId: a.user_id, name: a.name, roleSlug: a.role_slug, joinedAt: a.joined_at, lastSeenAt: a.last_seen_at })),
+    });
+  });
+
   router.post('/chat/live-classes/:id/join', requireAuth, (req: AuthedChatRequest, res: Response) => {
     const id = String(req.params.id);
     const userId = req.authUser!.id;
+    const liveRow = db.prepare(`SELECT * FROM scheduled_live_classes WHERE id = ? LIMIT 1`).get(id) as Record<string, unknown> | undefined;
+    if (!liveRow) {
+      res.status(404).json({ error: 'Live class not found.' });
+      return;
+    }
+    const isHostJoin = req.authUser!.roleSlug === 'developer' || req.authUser!.permissions.includes('chat.live_classes');
+    if (req.authUser!.roleSlug === 'member') {
+      const entJ = getEffectiveChatMemberPlan(userId);
+      const plansJ = safeParseJson<string[]>(liveRow.allowed_plan_slugs, []);
+      if (!entJ.isActive || (plansJ.length > 0 && !plansJ.includes(entJ.planSlug))) {
+        res.status(403).json({ error: 'Your plan does not include this live class.' });
+        return;
+      }
+      if (getActiveChatBanOrMute(userId, null).isBanned) {
+        res.status(403).json({ error: 'You cannot join live classes while banned from community chat.' });
+        return;
+      }
+    }
+    const streamJ = resolveLiveStreamDescriptor(liveRow, { revealJoinUrl: isHostJoin });
+    if (!streamJ.joinUrl) {
+      res.status(409).json({ error: 'This class opens 15 minutes before the start time.', joinOpensAt: streamJ.joinOpensAt });
+      return;
+    }
     db.prepare(
       `INSERT INTO live_class_attendance (live_class_id, user_id, joined_at, last_seen_at)
        VALUES (?, ?, datetime('now'), datetime('now'))
@@ -2205,7 +2270,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const cnt = db.prepare(`SELECT COUNT(*) as cnt FROM live_class_attendance WHERE live_class_id = ?`).get(id) as {
       cnt: number;
     };
-    res.json({ ok: true, attendanceCount: cnt.cnt });
+    res.json({ ok: true, attendanceCount: cnt.cnt, joinUrl: streamJ.joinUrl, provider: streamJ.provider });
   });
 
   router.get('/chat/live-classes/:id/questions', requireAuth, (req: AuthedChatRequest, res: Response) => {
@@ -2454,12 +2519,6 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       rateLimitMessagesPerMinute,
       maxAttachmentMb,
       testModeDeveloperOnly,
-      req.authUser!.id
-    );
-
-    // Sync DM feature flag too
-    db.prepare(`UPDATE feature_flags SET is_enabled = ?, updated_by = ?, updated_at = datetime('now') WHERE key = 'member_to_member_dm'`).run(
-      dmEnabled,
       req.authUser!.id
     );
 

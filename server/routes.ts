@@ -32,6 +32,7 @@ import {
 import { createPaymentRouter } from './payments/routes.ts';
 import { createLessonsRouter } from './lessons/routes.ts';
 import { createSignalsRouter } from './signals/routes.ts';
+import { createChatRouter } from './chat/routes.ts';
 
 interface AuthedRequest extends Request {
   authUser?: {
@@ -2199,6 +2200,21 @@ export function createFoundationRouter(): Router {
       requirePermission,
       requireAnyPermission,
       checkIdempotency,
+    })
+  );
+
+  // Mount Chat, Support & Live Classes router
+  router.use(
+    createChatRouter({
+      requireAuth,
+      requirePermission,
+      requireDeveloper: (req, res, next) => {
+        if (req.authUser?.roleSlug === 'developer') {
+          next();
+          return;
+        }
+        res.status(403).json({ error: 'Developer access required.' });
+      },
     })
   );
 

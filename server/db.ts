@@ -16,9 +16,6 @@ const BASE_DIR = IS_CLOUDFLARE_WORKER ? '/tmp' : process.cwd();
 const DATA_DIR = path.resolve(BASE_DIR, '.data');
 const PRIVATE_KYC_DIR = path.resolve(BASE_DIR, '.private-kyc-storage');
 const PRIVATE_LESSONS_MEDIA_DIR = path.resolve(BASE_DIR, '.private-lessons-storage');
-// Path constant only (no directory is created at load, so it is Worker-safe). The parked chat module (server/chat)
-// imports it; chat attachments must go to Supabase Storage on the Worker, never to this local path.
-export const CHAT_ATTACHMENTS_ROOT = path.resolve(BASE_DIR, '.private-chat-storage');
 
 for (const dir of [DATA_DIR, PRIVATE_KYC_DIR, PRIVATE_LESSONS_MEDIA_DIR]) {
   try {
@@ -1030,6 +1027,7 @@ export function initDatabase(): void {
     `);
   }
 
+  initChatTables();
   seedFoundationData();
 }
 
@@ -1068,6 +1066,11 @@ function seedFoundationData(): void {
     { id: 'perm-lessons-analytics', code: 'lessons.analytics', module: 'Lessons', name: 'View Lesson Analytics', desc: 'Inspect views, completion rates, quiz scores, and drop-off points.' },
     { id: 'perm-lessons-reports', code: 'lessons.reports', module: 'Lessons', name: 'Handle Content Reports', desc: 'Review and resolve member content error reports.' },
     { id: 'perm-signals-release', code: 'signals.release', module: 'Signals', name: 'Create & Release Signals', desc: 'Create draft/scheduled signals, post live updates, and broadcast chart alerts.' },
+    { id: 'perm-chat-moderate', code: 'chat.moderate', module: 'Chat', name: 'Moderate Community Chat', desc: 'Review held/flagged messages and reports, remove messages, pin, mute, time out, kick or ban members, manage scam rules.' },
+    { id: 'perm-chat-rooms', code: 'chat.rooms.manage', module: 'Chat', name: 'Manage Chat Rooms', desc: 'Create, rename, lock, archive or delete community chat rooms and set slow mode.' },
+    { id: 'perm-chat-support', code: 'chat.support', module: 'Chat', name: 'Answer Support Chats', desc: 'Read and reply to private member support conversations.' },
+    { id: 'perm-chat-live', code: 'chat.live_classes', module: 'Chat', name: 'Host Live Classes', desc: 'Schedule and host live classes (mentor/instructor), moderate Q&A, see attendance and attach recordings.' },
+    { id: 'perm-chat-audit', code: 'chat.audit', module: 'Chat', name: 'View Chat Moderation Logs', desc: 'Read-only access to the chat moderation audit log.' },
     { id: 'perm-signals-audit', code: 'signals.audit', module: 'Signals', name: 'Audit Signals & Notifications', desc: 'Inspect full signals audit logs, delivery queues, and failed notification retries.' },
   ];
   const insertPerm = db.prepare(`INSERT OR IGNORE INTO permissions (id, code, module, name, description) VALUES (?, ?, ?, ?, ?)`);
@@ -1544,4 +1547,252 @@ function seedFoundationData(): void {
 
 export function uid(): string {
   return crypto.randomUUID();
+}
+
+
+// ---------------------------------------------------------------------------
+// Chat, support & live classes tables (DO SQLite on the Worker, node:sqlite in dev)
+// ---------------------------------------------------------------------------
+function initChatTables(): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chat_settings (
+      key TEXT PRIMARY KEY DEFAULT 'default',
+      dm_enabled INTEGER NOT NULL DEFAULT 0,
+      ai_study_bot_enabled INTEGER NOT NULL DEFAULT 0,
+      edit_delete_window_minutes INTEGER NOT NULL DEFAULT 15,
+      new_member_restriction_days INTEGER NOT NULL DEFAULT 3,
+      chat_retention_days INTEGER NOT NULL DEFAULT 365,
+      deleted_evidence_retention_days INTEGER NOT NULL DEFAULT 90,
+      rate_limit_messages_per_minute INTEGER NOT NULL DEFAULT 12,
+      max_attachment_mb INTEGER NOT NULL DEFAULT 5,
+      test_mode_developer_only INTEGER NOT NULL DEFAULT 0,
+      updated_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_rooms (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      room_type TEXT NOT NULL DEFAULT 'general' CHECK (room_type IN ('lesson', 'general', 'premium', 'announcements', 'staff', 'signal_discussion')),
+      course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
+      lesson_id TEXT REFERENCES lessons(id) ON DELETE SET NULL,
+      allowed_plan_slugs TEXT NOT NULL DEFAULT '["free_trial","standard","premium"]',
+      members_can_post INTEGER NOT NULL DEFAULT 1,
+      slow_mode_seconds INTEGER NOT NULL DEFAULT 0,
+      is_locked INTEGER NOT NULL DEFAULT 0,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      ai_study_bot_enabled INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      deleted_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS chat_room_members (
+      room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      last_read_at TEXT,
+      is_room_muted INTEGER NOT NULL DEFAULT 0,
+      is_muted INTEGER NOT NULL DEFAULT 0,
+      muted_until TEXT,
+      removed_at TEXT,
+      joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (room_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id TEXT PRIMARY KEY,
+      room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      client_message_id TEXT UNIQUE,
+      parent_message_id TEXT,
+      reply_to_message_id TEXT,
+      message_type TEXT NOT NULL DEFAULT 'text' CHECK (message_type IN ('text', 'image', 'signal_card', 'lesson_card', 'system')),
+      body TEXT NOT NULL DEFAULT '',
+      rich_payload TEXT NOT NULL DEFAULT '{}',
+      mentions TEXT NOT NULL DEFAULT '[]',
+      moderation_status TEXT NOT NULL DEFAULT 'visible' CHECK (moderation_status IN ('visible', 'held', 'flagged', 'deleted_by_author', 'deleted_by_moderator')),
+      moderator_reason TEXT,
+      moderated_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      moderated_at TEXT,
+      retained_original_body TEXT,
+      retained_until TEXT,
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      pinned_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      pinned_at TEXT,
+      thread_reply_count INTEGER NOT NULL DEFAULT 0,
+      edited_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_reactions (
+      id TEXT PRIMARY KEY,
+      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      emoji TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE (message_id, user_id, emoji)
+    );
+    CREATE TABLE IF NOT EXISTS chat_attachments (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      message_id TEXT REFERENCES chat_messages(id) ON DELETE SET NULL,
+      room_id TEXT REFERENCES chat_rooms(id) ON DELETE SET NULL,
+      storage_bucket TEXT NOT NULL DEFAULT 'chat-attachments-private',
+      storage_path TEXT NOT NULL,
+      original_filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      scan_status TEXT NOT NULL DEFAULT 'clean' CHECK (scan_status IN ('pending', 'clean', 'blocked')),
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_reports (
+      id TEXT PRIMARY KEY,
+      message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+      room_id TEXT NOT NULL REFERENCES chat_rooms(id) ON DELETE CASCADE,
+      reported_by TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      reason_category TEXT NOT NULL DEFAULT 'other',
+      details TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'actioned', 'dismissed')),
+      resolution_notes TEXT,
+      handled_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      handled_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_bans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      room_id TEXT REFERENCES chat_rooms(id) ON DELETE CASCADE,
+      ban_type TEXT NOT NULL CHECK (ban_type IN ('timeout', 'kick', 'ban')),
+      reason TEXT NOT NULL,
+      expires_at TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      issued_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      revoked_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_moderation_logs (
+      id TEXT PRIMARY KEY,
+      actor_user_id TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      target_user_id TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      room_id TEXT,
+      message_id TEXT,
+      action TEXT NOT NULL,
+      reason TEXT,
+      metadata TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_scam_rules (
+      id TEXT PRIMARY KEY,
+      rule_type TEXT NOT NULL DEFAULT 'keyword' CHECK (rule_type IN ('keyword', 'regex', 'profanity')),
+      pattern TEXT NOT NULL,
+      action TEXT NOT NULL DEFAULT 'hold' CHECK (action IN ('hold', 'flag', 'block')),
+      severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high')),
+      description TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS chat_rules_acceptances (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL UNIQUE REFERENCES user_accounts(id) ON DELETE CASCADE,
+      rules_version TEXT NOT NULL,
+      ip_address TEXT,
+      accepted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS support_conversations (
+      id TEXT PRIMARY KEY,
+      member_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      subject TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'pending', 'resolved')),
+      assigned_staff_id TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      last_message_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS support_messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES support_conversations(id) ON DELETE CASCADE,
+      sender_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      client_message_id TEXT UNIQUE,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS direct_messages (
+      id TEXT PRIMARY KEY,
+      sender_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      recipient_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      client_message_id TEXT UNIQUE,
+      body TEXT NOT NULL,
+      moderation_status TEXT NOT NULL DEFAULT 'visible',
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS live_class_attendance (
+      live_class_id TEXT NOT NULL REFERENCES scheduled_live_classes(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (live_class_id, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS live_class_questions (
+      id TEXT PRIMARY KEY,
+      live_class_id TEXT NOT NULL REFERENCES scheduled_live_classes(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      question_text TEXT NOT NULL,
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      is_answered INTEGER NOT NULL DEFAULT 0,
+      answered_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      answered_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE TABLE IF NOT EXISTS live_class_question_upvotes (
+      question_id TEXT NOT NULL REFERENCES live_class_questions(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      PRIMARY KEY (question_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_room ON chat_messages(room_id, parent_message_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_status ON chat_messages(moderation_status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_bans_user ON chat_bans(user_id, is_active);
+    CREATE INDEX IF NOT EXISTS idx_chat_modlogs_target ON chat_moderation_logs(target_user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_conv_member ON support_conversations(member_user_id, last_message_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dm_pair ON direct_messages(sender_user_id, recipient_user_id, created_at);
+`);
+
+  const uaCols = db.prepare('PRAGMA table_info(user_accounts)').all() as Array<{ name: string }>;
+  if (!uaCols.some((c) => c.name === 'chat_display_name')) {
+    db.exec('ALTER TABLE user_accounts ADD COLUMN chat_display_name TEXT;');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_ua_chat_display_name ON user_accounts(chat_display_name) WHERE chat_display_name IS NOT NULL;');
+
+  const liveCols = (db.prepare('PRAGMA table_info(scheduled_live_classes)').all() as Array<{ name: string }>).map((c) => c.name);
+  const liveAdds: Array<[string, string]> = [
+    ['room_id', 'TEXT'],
+    ['timezone', "TEXT NOT NULL DEFAULT 'Africa/Lusaka'"],
+    ['stream_provider', "TEXT NOT NULL DEFAULT 'jitsi'"],
+    ['external_stream_url', "TEXT NOT NULL DEFAULT ''"],
+    ['jitsi_room', 'TEXT'],
+    ['qa_mode', 'INTEGER NOT NULL DEFAULT 1'],
+    ['slow_mode_seconds', 'INTEGER NOT NULL DEFAULT 0'],
+    ['mute_all', 'INTEGER NOT NULL DEFAULT 0'],
+    ['room_locked', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ended_at', 'TEXT'],
+    ['replay_lesson_id', 'TEXT'],
+    ['replay_url', "TEXT NOT NULL DEFAULT ''"],
+  ];
+  for (const [col, type] of liveAdds) {
+    if (!liveCols.includes(col)) db.exec('ALTER TABLE scheduled_live_classes ADD COLUMN ' + col + ' ' + type + ';');
+  }
+
+  db.prepare("INSERT OR IGNORE INTO chat_settings (key) VALUES ('default')").run();
+  const rooms = [
+    ['room-announcements', 'announcements', 'Announcements', 'Official updates from the XVII team.', 'announcements', '["free_trial","standard","premium"]', 0],
+    ['room-general', 'general', 'General Lounge', 'Introduce yourself and talk trading with the community.', 'general', '["free_trial","standard","premium"]', 1],
+    ['room-signals', 'signal-discussion', 'Signal Discussion', 'Discuss released signals and trade management.', 'signal_discussion', '["standard","premium"]', 1],
+    ['room-premium', 'premium-desk', 'Premium Desk', 'Premium members and mentors.', 'premium', '["premium"]', 1],
+    ['room-staff', 'staff-room', 'Staff Room', 'Private room for developers, admins and staff.', 'staff', '[]', 1],
+  ] as const;
+  const insRoom = db.prepare(
+    'INSERT OR IGNORE INTO chat_rooms (id, slug, name, description, room_type, allowed_plan_slugs, members_can_post) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  for (const r of rooms) insRoom.run(r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
 }

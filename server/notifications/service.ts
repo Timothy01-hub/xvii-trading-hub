@@ -9,7 +9,10 @@ export type NotificationCategory =
   | 'chart_alerts'
   | 'lessons'
   | 'announcements'
-  | 'billing';
+  | 'billing'
+  | 'chat_mentions'
+  | 'chat_replies'
+  | 'chat_support';
 
 export interface SignalsSettingsRecord {
   trialDelayMinutes: number;
@@ -119,6 +122,10 @@ function isCategoryEnabled(prefs: NotificationPreferenceRecord, category: Notifi
       return prefs.announcementsEnabled;
     case 'billing':
       return prefs.billingEnabled;
+    case 'chat_mentions':
+    case 'chat_replies':
+    case 'chat_support':
+      return true;
   }
 }
 
@@ -303,13 +310,14 @@ export function enqueueNotificationsForUsers(params: {
       insertNotif.run(
         notifId,
         userId,
-        params.category,
+        // chat_* categories are stored as 'announcements' (notifications.category CHECK); the real kind is in metadata.chatCategory
+        params.category.startsWith('chat_') ? 'announcements' : params.category,
         params.title,
         params.body,
         params.deepLinkTab || 'signals',
         params.deepLinkId || null,
         params.isCritical ? 1 : 0,
-        JSON.stringify(params.metadata || {}),
+        JSON.stringify(params.category.startsWith('chat_') ? { ...(params.metadata || {}), chatCategory: params.category } : params.metadata || {}),
         params.createdBy || null
       );
       createdCount += 1;

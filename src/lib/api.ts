@@ -260,6 +260,15 @@ export async function downloadAuthenticatedCsv(path: string, filename: string): 
 }
 
 export function openSignalsRealtimeStream(
+  onEvent: Parameters<typeof openRealtimeStream>[1],
+  onConnectionState?: (connected: boolean) => void
+): () => void {
+  return openRealtimeStream('/api/signals/stream', onEvent, onConnectionState);
+}
+
+/** Authenticated SSE reader with exponential-backoff reconnect and ?since= catch-up (signals, chat). */
+export function openRealtimeStream(
+  streamPath: string,
   onEvent: (event: {
     type: string;
     serverNow?: string;
@@ -283,7 +292,7 @@ export function openSignalsRealtimeStream(
         if (memoryToken) headers['Authorization'] = `Bearer ${memoryToken}`;
         const qs = lastSeenIso ? `?since=${encodeURIComponent(lastSeenIso)}` : '';
 
-        const resp = await fetch(`/api/signals/stream${qs}`, {
+        const resp = await fetch(`${streamPath}${qs}`, {
           headers,
           signal: controller.signal,
         });

@@ -244,6 +244,15 @@ Add these variables to `.env` (or your hosting Secrets panel) and your Supabase 
 
 ---
 
+## 9. Chat, Support & Live Classes
+
+- Members: tab **Community & Live Classes**. Accept the Community Rules and pick a unique chat name, then post in the rooms your plan allows (Announcements is read-only; Signal Discussion = Standard/Premium; Premium Desk = Premium). Reply, react, attach images (PNG/JPEG/WebP/GIF, 5 MB), report messages, open a private support chat, join live classes and ask/upvote Q&A.
+- Staff/Admin/Developer: tab **Chat & Live Classes**. Permissions (grant from Permissions & Staff): ` chat.moderate` (held/flagged queue, reports, remove/pin, mute/timeout/kick/ban, scam keywords), ` chat.rooms.manage`, ` chat.support` (support inbox), ` chat.live_classes` (mentors/instructors: schedule, go live, end, Q&A, attendance, attach recording), ` chat.audit`. Developers have all of them plus ` /api/chat/dev/*` (health, settings, retention cleanup).
+- Safety filter: links, phone numbers and emails from members are blocked or held, known scam phrases are held for review, profanity is flagged. Repeat offenders (3+ incidents in 7 days) are escalated to developers.
+- Live classes: every class gets an unguessable free Jitsi Meet room on ` meet.jit.si` (no account or cost for XVII; the host signs in on Jitsi with Google/GitHub to start the room). The join link is revealed to entitled members 15 minutes before the start. Recordings: the host records (Jitsi local recording or any screen recorder), uploads to an unlisted YouTube/Drive link, then uses **Attach recording** to add it to a lesson. A paid provider (Cloudflare Stream Live) is behind ` LIVE_CLASS_PAID_PROVIDER_ENABLED=true` and is OFF.
+- Storage: private Supabase bucket ` chat-attachments-private` (needs ` SUPABASE_SERVICE_ROLE_KEY`). Chat data lives in the Durable Object SQLite; retention cleanup runs every 6 hours.
+- Tests: ` npm test`.
+
 ## Cloudflare Workers deployment (production)
 
 Live URL: https://xvii-trading-hub.timothymuzumbwe.workers.dev

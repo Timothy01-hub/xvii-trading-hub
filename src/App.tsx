@@ -17,6 +17,7 @@ import {
   BarChart3,
   Wallet,
   BookOpen,
+  MessageSquare,
   X,
 } from 'lucide-react';
 import { apiFetch, openSignalsRealtimeStream, playNotificationChime, setAuthToken } from './lib/api';
@@ -40,6 +41,7 @@ import { BillingManagementPanel } from './components/panels/BillingManagementPan
 import { BrandingSettingsPanel } from './components/panels/BrandingSettingsPanel';
 import { LessonsManagementPanel } from './components/panels/LessonsManagementPanel';
 import { SignalsManagementPanel } from './components/panels/SignalsManagementPanel';
+import { CommunityChatPanel } from './components/panels/CommunityChatPanel';
 import type {
   ChartAlertRecord,
   LegalDocument,
@@ -317,6 +319,7 @@ function RoleWorkspace({
         { id: 'overview', label: 'Member Overview', shortLabel: 'Home', icon: LayoutDashboard },
         { id: 'signals', label: 'Trade Signals', shortLabel: 'Signals', icon: Activity },
         { id: 'lessons', label: 'Courses & Lessons', shortLabel: 'Lessons', icon: BookOpen },
+        { id: 'chat', label: 'Community & Live Classes', shortLabel: 'Chat', icon: MessageSquare },
         { id: 'pricing', label: 'Pricing & Checkout', shortLabel: 'Pricing', icon: CreditCard },
         { id: 'history', label: 'History & Receipts', shortLabel: 'Receipts', icon: Receipt },
         { id: 'security', label: 'Settings & Privacy', shortLabel: 'Settings', icon: ShieldCheck },
@@ -337,6 +340,7 @@ function RoleWorkspace({
     ) {
       items.push({ id: 'lessons_cms', label: 'Lessons & Builder', shortLabel: 'Lessons', icon: BookOpen });
     }
+    items.push({ id: 'chat_cms', label: 'Chat & Live Classes', shortLabel: 'Chat', icon: MessageSquare });
     if (isDev || has('staff.manage')) {
       items.push({
         id: 'team',
@@ -431,7 +435,11 @@ function RoleWorkspace({
         />
       </IsolatedErrorBoundary>
 
-      {user.roleSlug === 'member' ? (
+      {user.roleSlug === 'member' && effectiveTab === 'chat' ? (
+        <IsolatedErrorBoundary moduleName="member-chat">
+          <CommunityChatPanel currentUser={user} mode="member" />
+        </IsolatedErrorBoundary>
+      ) : user.roleSlug === 'member' ? (
         <IsolatedErrorBoundary moduleName={`member-${effectiveTab}`}>
           <MemberDashboard
             user={user}
@@ -457,6 +465,11 @@ function RoleWorkspace({
           {effectiveTab === 'lessons_cms' && (
             <IsolatedErrorBoundary moduleName="lessons-cms">
               <LessonsManagementPanel currentUser={user} />
+            </IsolatedErrorBoundary>
+          )}
+          {effectiveTab === 'chat_cms' && (
+            <IsolatedErrorBoundary moduleName="chat-cms">
+              <CommunityChatPanel currentUser={user} mode="staff" />
             </IsolatedErrorBoundary>
           )}
           {effectiveTab === 'team' && (
