@@ -283,7 +283,7 @@ sha256sum: WARNING: 1 computed checksum did NOT match
 
 **Step 1 - Get the new fingerprint (no terminal needed).** Pick one:
 - **GitHub:** open the repository on GitHub → tab **Actions** → open the latest run of the **guard** workflow → click the job **guard** → open the step **"Print safety-check fingerprint ..."**. Copy the 64-character code after `Guard file fingerprint (SHA-256):`.
-- **Cloudflare:** if the guard file was edited but is fine otherwise, the build log of an *earlier* run will not have the new value, so use GitHub, or:
+- Note: the Cloudflare build log cannot be used for this. It stops at the fingerprint check and does not show the new fingerprint.
 - **Terminal:** in the project folder run `sha256sum scripts/prebuild-guard.mjs` and copy the 64-character code.
 
 **Step 2 - Update Cloudflare.** In the Cloudflare dashboard go to **Workers & Pages → xvii-trading-hub → Settings → Build** (the Build settings section). Replace the old fingerprint with the new one in **both** the **Build command** and the **Deploy command**, then save.
