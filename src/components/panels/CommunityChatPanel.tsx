@@ -48,6 +48,7 @@ interface ChatMessage {
   editedAt: string | null;
   createdAt: string;
   replyPreview: { id: string; authorName: string; body: string } | null;
+  threadReplyCount?: number;
   reactions: Array<{ emoji: string; count: number; reactedByMe: boolean }>;
   attachments: Array<{ id: string; originalFilename: string; signedUrl: string }>;
 }
@@ -204,6 +205,9 @@ function RoomsView({
   const [notice, setNotice] = useState('');
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [threadId, setThreadId] = useState('');
+  const [threadReplies, setThreadReplies] = useState<ChatMessage[]>([]);
+  const [threadText, setThreadText] = useState('');
   const [nameDraft, setNameDraft] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -267,6 +271,33 @@ function RoomsView({
   const needsName = isMember && boot && !boot.displayName;
   const needsRules = isMember && boot && !boot.hasAcceptedRules;
   const room = rooms.find((r) => r.id === roomId);
+
+  const loadThread = useCallback(async () => {
+    if (!roomId || !threadId) return;
+    try {
+      setThreadReplies((await apiFetch<{ messages: ChatMessage[] }>('/api/chat/rooms/' + roomId + '/messages?parentId=' + threadId + '&limit=100')).messages);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [roomId, threadId]);
+  useEffect(() => {
+    void loadThread();
+  }, [loadThread, lastEvent]);
+  useEffect(() => {
+    setThreadId('');
+  }, [roomId]);
+  const sendThreadReply = async () => {
+    if (!threadId || !threadText.trim()) return;
+    try {
+      await apiFetch('/api/chat/rooms/' + roomId + '/messages', { method: 'POST', body: { body: threadText.trim(), clientMessageId: newClientId(), parentMessageId: threadId } });
+      setThreadText('');
+      await loadThread();
+      await loadMessages();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const threadRoot = messages.find((m) => m.id === threadId);
 
   const send = async (attachmentId?: string) => {
     if (!roomId || (!text.trim() && !attachmentId)) return;
@@ -370,7 +401,7 @@ function RoomsView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-4">
+      <div className={"grid grid-cols-1 gap-4 " + (threadId ? "lg:grid-cols-[240px_1fr_320px]" : "lg:grid-cols-[240px_1fr]")}>
         <aside className={card + ' p-2 space-y-1 h-fit'}>
           {rooms.map((r) => (
             <button
@@ -509,6 +540,12 @@ function RoomsView({
                       </span>
                     </div>
                   )}
+                  {!removed && (
+                    <button type="button" className="mt-1 text-[11px] font-semibold text-[var(--accent-text)] hover:underline" onClick={() => setThreadId(m.id)}>
+                      <MessageSquare className="w-3 h-3 inline mr-1" />
+                      {m.threadReplyCount ? m.threadReplyCount + (m.threadReplyCount === 1 ? ' reply' : ' replies') : 'Reply in thread'}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -548,6 +585,34 @@ function RoomsView({
             </div>
           </div>
         </section>
+        {threadId && (
+          <aside className={card + ' flex flex-col w-full lg:w-full max-h-[70vh]'} aria-label="Thread">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] p-3">
+              <p className="text-sm font-bold text-[var(--text-primary)]">Thread</p>
+              <button type="button" className={ghost} onClick={() => setThreadId('')}>Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              {threadRoot && (
+                <div className="pb-2 border-b border-[var(--border-subtle)]">
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{threadRoot.authorDisplayName} <span className="text-[10px] font-normal text-[var(--text-muted)]">{lusaka(threadRoot.createdAt)}</span></p>
+                  <p className="text-sm whitespace-pre-wrap break-words text-[var(--text-secondary)]">{threadRoot.body}</p>
+                </div>
+              )}
+              {threadReplies.length === 0 && <p className="text-xs text-[var(--text-muted)]">No replies yet. Start the thread.</p>}
+              {threadReplies.map((t) => (
+                <div key={t.id}>
+                  <p className="text-xs font-semibold text-[var(--text-primary)]">{t.authorDisplayName} <span className="text-[10px] font-normal text-[var(--text-muted)]">{lusaka(t.createdAt)}</span></p>
+                  <p className="text-sm whitespace-pre-wrap break-words text-[var(--text-secondary)]">{t.moderationStatus.startsWith('deleted') ? '[message removed]' : t.body}</p>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-[var(--border-subtle)] p-3 flex gap-2">
+              <input className={input} value={threadText} maxLength={2000} placeholder="Reply in thread…" onChange={(e) => setThreadText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendThreadReply(); } }} />
+              <button type="button" className={btn} disabled={!threadText.trim()} onClick={() => void sendThreadReply()}><Send className="w-4 h-4" /></button>
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );

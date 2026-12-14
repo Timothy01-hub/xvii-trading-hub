@@ -1786,6 +1786,8 @@ function initChatTables(): void {
   const lcaCols = (db.prepare('PRAGMA table_info(live_class_attendance)').all() as Array<{ name: string }>).map((c) => c.name);
   if (!lcaCols.includes('is_muted')) db.exec('ALTER TABLE live_class_attendance ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0;');
   if (!lcaCols.includes('removed_at')) db.exec('ALTER TABLE live_class_attendance ADD COLUMN removed_at TEXT;');
+  const cmCols = (db.prepare('PRAGMA table_info(chat_messages)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!cmCols.includes('parent_message_id')) db.exec('ALTER TABLE chat_messages ADD COLUMN parent_message_id TEXT;');
 
   db.prepare("INSERT OR IGNORE INTO chat_settings (key) VALUES ('default')").run();
   // Owner decision 2026-12-14: member-to-member DMs ON. Applied once (never overrides a later developer change).

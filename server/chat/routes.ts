@@ -751,6 +751,13 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         ? 'image'
         : 'text';
     const parentMessageId = sanitizeText(req.body?.parentMessageId, 80) || null;
+    if (parentMessageId) {
+      const pRow = db.prepare(`SELECT room_id, parent_message_id FROM chat_messages WHERE id = ? LIMIT 1`).get(parentMessageId) as { room_id: string; parent_message_id: string | null } | undefined;
+      if (!pRow || pRow.room_id !== roomId || pRow.parent_message_id) {
+        res.status(400).json({ error: 'You can only reply in a thread on a main message in this room.' });
+        return;
+      }
+    }
     const replyToMessageId = sanitizeText(req.body?.replyToMessageId, 80) || null;
     let richPayload: Record<string, unknown> = {};
 
@@ -883,6 +890,13 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     }
 
     if (parentMessageId) {
+      if (parentMessageId) {
+        const pRow = db.prepare(`SELECT room_id, parent_message_id FROM chat_messages WHERE id = ? LIMIT 1`).get(parentMessageId) as { room_id: string; parent_message_id: string | null } | undefined;
+        if (!pRow || pRow.room_id !== roomId || pRow.parent_message_id) {
+          res.status(400).json({ error: "You can only reply in a thread on a main message in this room." });
+          return;
+        }
+      }
       db.prepare(`UPDATE chat_messages SET thread_reply_count = thread_reply_count + 1 WHERE id = ?`).run(parentMessageId);
     }
 
