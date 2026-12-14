@@ -16,6 +16,7 @@ import {
   Video,
 } from 'lucide-react';
 import { apiFetch, openRealtimeStream } from '../../lib/api';
+import { DirectMessagesView } from './ChatExtras';
 import type { UserProfile } from '../../types/foundation';
 
 interface Props {
@@ -112,6 +113,7 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
   const tabs = [
     { id: 'rooms', label: 'Rooms', icon: Hash },
     { id: 'live', label: 'Live Classes', icon: Video },
+    { id: 'dm', label: 'Messages', icon: MessageSquare },
     { id: 'support', label: mode === 'member' ? 'Support' : 'Support Inbox', icon: Headphones },
     ...(canModerate ? [{ id: 'mod', label: 'Moderation', icon: ShieldAlert }] : []),
   ];
@@ -169,6 +171,7 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
       </div>
       {tab === 'rooms' && <RoomsView currentUser={currentUser} canModerate={canModerate} lastEvent={lastEvent} roomNonce={roomNonce} />}
       {tab === 'live' && <LiveClassesView canHost={canHost} nonce={liveNonce} onNavigate={onNavigate} />}
+      {tab === 'dm' && <DirectMessagesView currentUserId={currentUser.id} lastEvent={lastEvent} />}
       {tab === 'support' && <SupportView isSupport={isSupport && mode === 'staff'} lastEvent={lastEvent} />}
       {tab === 'mod' && canModerate && <ModerationView />}
     </div>
