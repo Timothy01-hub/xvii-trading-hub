@@ -60,7 +60,7 @@ export function KycConsentFlow({ user, onUpdated, onOpenLegal, onLogout }: KycCo
         }
       }, 60);
     } catch {
-      setError('Camera unavailable or permission denied. You may upload a clear selfie photo instead.');
+      setError('We could not open your camera. Allow camera access for this site in your browser settings, then try again. If your device has no working camera, use another phone.');
     }
   };
 
@@ -203,7 +203,7 @@ export function KycConsentFlow({ user, onUpdated, onOpenLegal, onLogout }: KycCo
               <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Previous submission requires resubmission</p>
-                <p className="mt-1">{user.kycRejectionReason || 'Please upload clearer NRC photos and selfie.'}</p>
+                <p className="mt-1">{user.kycRejectionReason || 'Please upload clearer NRC photos and retake a clear live selfie.'}</p>
               </div>
             </div>
           )}
@@ -356,21 +356,14 @@ export function KycConsentFlow({ user, onUpdated, onOpenLegal, onLogout }: KycCo
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <button
-                    type="button"
-                    onClick={startCamera}
-                    className="flex-1 h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] inline-flex items-center justify-center gap-2"
-                  >
-                    <Camera className="w-4 h-4" />
-                    Use Device Camera
-                  </button>
-                  <label className="flex-1 h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-xs font-medium text-[var(--text-primary)] hover:opacity-90 inline-flex items-center justify-center gap-2 cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    Upload Selfie Photo
-                    <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" className="hidden" onChange={handleFileChange(setSelfieDataUrl)} />
-                  </label>
-                </div>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="w-full h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] inline-flex items-center justify-center gap-2"
+                >
+                  <Camera className="w-4 h-4" />
+                  {selfieDataUrl ? 'Retake Selfie' : 'Use Device Camera'}
+                </button>
               </div>
 
               <button
