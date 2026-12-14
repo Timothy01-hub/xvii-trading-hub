@@ -16,7 +16,7 @@ import {
   Video,
 } from 'lucide-react';
 import { apiFetch, openRealtimeStream } from '../../lib/api';
-import { DirectMessagesView } from './ChatExtras';
+import { DeveloperChatSettingsView, DirectMessagesView, RoomAdminView } from './ChatExtras';
 import type { UserProfile } from '../../types/foundation';
 
 interface Props {
@@ -108,6 +108,7 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
   const isDev = currentUser.roleSlug === 'developer';
   const has = (p: string) => isDev || currentUser.permissions.includes(p);
   const canModerate = has('chat.moderate');
+  const canManageRooms = has('chat.rooms.manage');
   const canHost = has('chat.live_classes');
   const isSupport = has('chat.support');
   const tabs = [
@@ -116,6 +117,8 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
     { id: 'dm', label: 'Messages', icon: MessageSquare },
     { id: 'support', label: mode === 'member' ? 'Support' : 'Support Inbox', icon: Headphones },
     ...(canModerate ? [{ id: 'mod', label: 'Moderation', icon: ShieldAlert }] : []),
+    ...(canManageRooms ? [{ id: 'roomadmin', label: 'Room Admin', icon: Users }] : []),
+    ...(isDev ? [{ id: 'devset', label: 'Chat Settings', icon: Lock }] : []),
   ];
   const [tab, setTab] = useState('rooms');
   const [liveNonce, setLiveNonce] = useState(0);
@@ -174,6 +177,8 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
       {tab === 'dm' && <DirectMessagesView currentUserId={currentUser.id} lastEvent={lastEvent} />}
       {tab === 'support' && <SupportView isSupport={isSupport && mode === 'staff'} lastEvent={lastEvent} />}
       {tab === 'mod' && canModerate && <ModerationView />}
+      {tab === 'roomadmin' && canManageRooms && <RoomAdminView roomNonce={roomNonce} />}
+      {tab === 'devset' && isDev && <DeveloperChatSettingsView />}
     </div>
   );
 }

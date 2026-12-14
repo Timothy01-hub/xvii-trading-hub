@@ -129,3 +129,135 @@ export function DirectMessagesView({ currentUserId, lastEvent }: { currentUserId
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Room admin (create / edit / lock / slow mode / archive / delete)
+// ---------------------------------------------------------------------------
+interface AdminRoom { id: string; name: string; description: string; roomType: string; isLocked: boolean; membersCanPost: boolean; slowModeSeconds: number }
+
+export function RoomAdminView({ roomNonce }: { roomNonce: number }) {
+  const [rooms, setRooms] = useState<AdminRoom[]>([]);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState({ name: '', description: '', roomType: 'general' });
+  const load = useCallback(async () => {
+    try { setRooms((await apiFetch<{ rooms: AdminRoom[] }>('/api/chat/rooms')).rooms); } catch (e) { setError(errMsg(e)); }
+  }, []);
+  useEffect(() => { void load(); }, [load, roomNonce]);
+  const run = async (fn: () => Promise<unknown>) => {
+    try { await fn(); await load(); } catch (e) { setError(errMsg(e)); }
+  };
+  const upd = (id: string, body: Record<string, unknown>) => run(() => apiFetch('/api/chat/admin/rooms/' + id, { method: 'PUT', body }));
+  return (
+    <div className="space-y-4">
+      <Err error={error} onClose={() => setError('')} />
+      <div className={card + ' p-4 space-y-2'}>
+        <h3 className="text-sm font-bold text-[var(--text-primary)]">Create room</h3>
+        <input className={input} placeholder="Room name" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className={input} placeholder="Description" maxLength={300} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        <div className="flex gap-2">
+          <select className={input} value={form.roomType} onChange={(e) => setForm({ ...form, roomType: e.target.value })}>
+            {['general', 'lesson', 'premium', 'announcements', 'staff', 'signal_discussion'].map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <button type="button" className={btn} disabled={!form.name.trim()} onClick={() => run(async () => { await apiFetch('/api/chat/admin/rooms', { method: 'POST', body: form }); setForm({ name: '', description: '', roomType: 'general' }); })}>Create</button>
+        </div>
+      </div>
+      {rooms.map((r) => (
+        <div key={r.id} className={card + ' p-4 space-y-2'}>
+          <div className="flex justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-[var(--text-primary)]">{r.name}</p>
+              <p className="text-xs text-[var(--text-muted)]">{r.roomType} · {r.description}</p>
+            </div>
+            <button type="button" className={ghost} onClick={() => { const n = prompt('New room name', r.name); if (n) void upd(r.id, { name: n }); }}>Rename</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <button type="button" className={ghost} onClick={() => upd(r.id, { isLocked: !r.isLocked })}>{r.isLocked ? 'Unlock room' : 'Lock room'}</button>
+            <button type="button" className={ghost} onClick={() => upd(r.id, { membersCanPost: !r.membersCanPost })}>{r.membersCanPost ? 'Members can post' : 'Staff-only posting'}</button>
+            <label className="inline-flex items-center gap-1">Slow mode (s)
+              <input type="number" min={0} max={3600} defaultValue={r.slowModeSeconds} className="w-20 px-2 py-1 rounded border border-[var(--border-subtle)] bg-transparent"
+                onBlur={(e) => { const v = Number(e.target.value); if (v !== r.slowModeSeconds) void upd(r.id, { slowModeSeconds: v }); }} />
+            </label>
+            <button type="button" className={ghost} onClick={() => { if (confirm('Archive this room?')) void upd(r.id, { isArchived: true }); }}>Archive</button>
+            <button type="button" className={ghost} onClick={() => { if (confirm('Delete this room for everyone?')) void run(() => apiFetch('/api/chat/admin/rooms/' + r.id, { method: 'DELETE' })); }}>Delete</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Developer chat settings + health
+// ---------------------------------------------------------------------------
+type Settings = Record<string, number | boolean>;
+const numFields: Array<[string, string]> = [
+  ['editDeleteWindowMinutes', 'Edit/delete window (min)'],
+  ['newMemberRestrictionDays', 'New-member restriction (days)'],
+  ['chatRetentionDays', 'Chat retention (days)'],
+  ['deletedEvidenceRetentionDays', 'Deleted-evidence retention (days)'],
+  ['rateLimitMessagesPerMinute', 'Messages per minute'],
+  ['maxAttachmentMb', 'Max attachment (MB)'],
+];
+const boolFields: Array<[string, string]> = [
+  ['dmEnabled', 'Member direct messages'],
+  ['aiStudyBotEnabled', 'AI study bot'],
+  ['testModeDeveloperOnly', 'Test mode (developer only)'],
+];
+
+export function DeveloperChatSettingsView() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const load = useCallback(async () => {
+    try {
+      const r = await apiFetch<{ settings: Settings; metrics: Record<string, number> }>('/api/chat/dev/health');
+      setSettings(r.settings);
+      setMetrics(r.metrics);
+    } catch (e) { setError(errMsg(e)); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (!settings) return <Err error={error || 'Loading…'} onClose={() => setError('')} />;
+  const save = async () => {
+    try {
+      const r = await apiFetch<{ settings: Settings }>('/api/chat/dev/settings', { method: 'PUT', body: settings });
+      setSettings(r.settings);
+      setInfo('Settings saved.');
+    } catch (e) { setError(errMsg(e)); }
+  };
+  return (
+    <div className="space-y-4">
+      <Err error={error} onClose={() => setError('')} />
+      {info && <p className="text-xs text-[var(--accent-text)]">{info}</p>}
+      {metrics && (
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+          {Object.entries(metrics).map(([k, v]) => (
+            <div key={k} className={card + ' p-3'}>
+              <p className="text-lg font-bold text-[var(--text-primary)]">{v}</p>
+              <p className="text-[10px] uppercase text-[var(--text-muted)]">{k.replace(/([A-Z])/g, ' $1')}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={card + ' p-4 grid md:grid-cols-2 gap-3'}>
+        {boolFields.map(([k, label]) => (
+          <label key={k} className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
+            <input type="checkbox" checked={Boolean(settings[k])} onChange={(e) => setSettings({ ...settings, [k]: e.target.checked })} /> {label}
+          </label>
+        ))}
+        {numFields.map(([k, label]) => (
+          <label key={k} className="text-xs text-[var(--text-secondary)]">{label}
+            <input type="number" className={input} value={Number(settings[k] ?? 0)} onChange={(e) => setSettings({ ...settings, [k]: Number(e.target.value) })} />
+          </label>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <button type="button" className={btn} onClick={() => void save()}>Save settings</button>
+        <button type="button" className={ghost} onClick={async () => {
+          if (!confirm('Run retention cleanup now?')) return;
+          try { await apiFetch('/api/chat/dev/retention-cleanup', { method: 'POST' }); setInfo('Retention cleanup done.'); void load(); } catch (e) { setError(errMsg(e)); }
+        }}>Run retention cleanup</button>
+      </div>
+    </div>
+  );
+}
