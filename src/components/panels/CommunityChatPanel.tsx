@@ -174,7 +174,7 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
           );
         })}
       </div>
-      {tab === 'rooms' && <RoomsView currentUser={currentUser} canModerate={canModerate} lastEvent={lastEvent} roomNonce={roomNonce} />}
+      {tab === 'rooms' && <RoomsView currentUser={currentUser} mode={mode} canModerate={canModerate} lastEvent={lastEvent} roomNonce={roomNonce} />}
       {tab === 'live' && <LiveClassesView canHost={canHost} currentUser={currentUser} nonce={liveNonce} onNavigate={onNavigate} />}
       {tab === 'dm' && <DirectMessagesView currentUserId={currentUser.id} lastEvent={lastEvent} />}
       {tab === 'support' && <SupportView isSupport={isSupport && mode === 'staff'} lastEvent={lastEvent} />}
@@ -191,8 +191,10 @@ function RoomsView({
   canModerate,
   lastEvent,
   roomNonce,
+  mode,
 }: {
   currentUser: UserProfile;
+  mode: 'member' | 'staff';
   canModerate: boolean;
   lastEvent: { type: string; payload?: Record<string, unknown> } | null;
   roomNonce: number;
@@ -205,6 +207,13 @@ function RoomsView({
   const [notice, setNotice] = useState('');
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [toast, setToast] = useState('');
+  const linkRef = useRef<{ room: string; post: string } | null>(
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('room')
+      ? { room: new URLSearchParams(window.location.search).get('room') || '', post: new URLSearchParams(window.location.search).get('post') || '' }
+      : null
+  );
   const [threadId, setThreadId] = useState('');
   const [threadReplies, setThreadReplies] = useState<ChatMessage[]>([]);
   const [threadText, setThreadText] = useState('');
@@ -226,11 +235,30 @@ function RoomsView({
     try {
       const r = await apiFetch<{ rooms: Room[] }>('/api/chat/rooms');
       setRooms(r.rooms);
-      setRoomId((cur) => cur || r.rooms[0]?.id || '');
+      const want = linkRef.current?.room;
+      if (want && !r.rooms.some((x) => x.id === want)) {
+        linkRef.current = null;
+        setError('That shared room is not available to your account.');
+      }
+      setRoomId((cur) => (want && r.rooms.some((x) => x.id === want) ? want : cur || r.rooms[0]?.id || ''));
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
+  useEffect(() => {
+    const link = linkRef.current;
+    if (!link || !link.post || roomId !== link.room || messages.length === 0) return;
+    const el = document.getElementById('msg-' + link.post);
+    linkRef.current = null;
+    if (el) {
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('ring-2', 'ring-[var(--accent-primary)]', 'rounded-lg');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-[var(--accent-primary)]', 'rounded-lg'), 4000);
+    } else {
+      setInfo('The shared post is not in the latest messages of this room.');
+    }
+  }, [messages, roomId]);
+
   const loadMessages = useCallback(async () => {
     if (!roomId) return;
     try {
@@ -362,6 +390,7 @@ function RoomsView({
   }
 
   return (
+    <>
     <div className="space-y-4">
       <ErrorBar error={error} onClose={() => setError('')} />
       {info && (
@@ -430,7 +459,14 @@ function RoomsView({
 
         <section className={card + ' flex flex-col min-h-[480px]'}>
           <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
-            <p className="text-sm font-semibold text-[var(--text-primary)]">{room?.name || 'Select a room'}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">{room?.name || 'Select a room'}</p>
+              {room && (
+                <button type="button" className={ghost} onClick={() => setShareTarget({ kind: 'room', roomId: room.id, roomName: room.name, title: '#' + room.name, text: room.description || 'Community chat room on XVII Trading Hub', url: shareLink(mode, room.id) })}>
+                  Share room
+                </button>
+              )}
+            </div>
             <p className="text-xs text-[var(--text-muted)]">{room?.description}</p>
             {notice && <p className="mt-1 text-[11px] text-[var(--warning-text)]">{notice}</p>}
           </div>
@@ -450,7 +486,7 @@ function RoomsView({
               const staff = m.authorRoleSlug !== 'member';
               const removed = m.moderationStatus.startsWith('deleted');
               return (
-                <div key={m.id} className="group">
+                <div key={m.id} id={"msg-" + m.id} className="group">
                   <div className="flex items-baseline gap-2">
                     <span className="text-sm font-semibold text-[var(--text-primary)]">{m.authorDisplayName}</span>
                     {staff && (
@@ -546,6 +582,11 @@ function RoomsView({
                       {m.threadReplyCount ? m.threadReplyCount + (m.threadReplyCount === 1 ? ' reply' : ' replies') : 'Reply in thread'}
                     </button>
                   )}
+                  {!removed && (
+                    <button type="button" className="mt-1 ml-3 text-[11px] text-[var(--text-muted)] hover:underline" onClick={() => setShareTarget({ kind: 'post', roomId, roomName: room?.name || 'Room', title: 'Post by ' + m.authorDisplayName + ' in #' + (room?.name || 'room'), text: m.body.slice(0, 160), url: shareLink(mode, roomId, m.id) })}>
+                      Share
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -616,7 +657,12 @@ function RoomsView({
       </div>
     </div>
   );
+      {shareTarget && <ShareSheet target={shareTarget} onClose={() => setShareTarget(null)} onToast={(t) => { setToast(t); setTimeout(() => setToast(''), 2500); }} />}
+      {toast && <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-surface,#fff)] text-xs shadow-lg">{toast}</div>}
+    </>
+  );
 }
+
 
 // ---------------------------------------------------------------------------
 function LiveClassesView({ canHost, currentUser, nonce, onNavigate }: { canHost: boolean; currentUser: UserProfile; nonce: number; onNavigate?: (tab: string) => void }) {
@@ -1053,6 +1099,65 @@ function ModerationView() {
           </div>
         ))}
       </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Share cards
+// ---------------------------------------------------------------------------
+interface ShareTarget { kind: 'post' | 'room'; roomId: string; roomName: string; title: string; text: string; url: string }
+
+function shareLink(mode: 'member' | 'staff', roomId: string, postId?: string) {
+  const u = new URL(window.location.origin + window.location.pathname);
+  u.searchParams.set('tab', mode === 'staff' ? 'chat_cms' : 'chat');
+  u.searchParams.set('room', roomId);
+  if (postId) u.searchParams.set('post', postId);
+  return u.toString();
+}
+
+function ShareSheet({ target, onClose, onToast }: { target: ShareTarget; onClose: () => void; onToast: (t: string) => void }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(target.url);
+      onToast('Link copied');
+    } catch {
+      onToast('Could not copy. Select the link and copy it manually.');
+    }
+  };
+  const share = async () => {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: target.title, text: target.text, url: target.url });
+        onClose();
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    await copy();
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Share">
+      <div className={card + ' w-full max-w-sm p-4 space-y-3'} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-bold text-[var(--text-primary)]">Share {target.kind}</p>
+          <button type="button" className={ghost} onClick={onClose}>Close</button>
+        </div>
+        <div className="rounded-xl border border-[var(--border-subtle)] overflow-hidden">
+          <div className="px-3 py-2 bg-[var(--accent-soft)] text-[var(--accent-text)] text-[11px] font-semibold">XVII Trading Hub · Community · #{target.roomName}</div>
+          <div className="p-3 space-y-1">
+            <p className="text-sm font-semibold text-[var(--text-primary)]">{target.title}</p>
+            <p className="text-xs text-[var(--text-secondary)] whitespace-pre-wrap break-words line-clamp-4">{target.text}</p>
+          </div>
+        </div>
+        <input className={input} readOnly value={target.url} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" />
+        <p className="text-[11px] text-[var(--text-muted)]">Only signed-in members who can access this room will see it.</p>
+        <div className="flex gap-2 justify-end">
+          <button type="button" className={ghost} onClick={() => void copy()}>Copy link</button>
+          <button type="button" className={btn} onClick={() => void share()}>Share</button>
+        </div>
+      </div>
     </div>
   );
 }
