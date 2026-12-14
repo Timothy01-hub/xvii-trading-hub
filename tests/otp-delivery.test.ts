@@ -1,7 +1,7 @@
 // OTP delivery tests. fetch is mocked: no real SMS or email is ever sent.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { deliverOtp, maskEmailAddress } from '../server/otp-delivery.ts';
+import { deliverOtp, deliverOtpByEmail, maskEmailAddress } from '../server/otp-delivery.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -60,3 +60,44 @@ test('network error and relay text verdict are failures', async () => {
 });
 
 test('maskEmailAddress', () => { assert.equal(maskEmailAddress('abc@x.com'), 'a***@x.com'); });
+
+test('deliverOtpByEmail: skips SMS, calls Resend once, returns maskedEmail', async () => {
+  const calls = mock(() => new Response('{}', { status: 200 }));
+  const r = await deliverOtpByEmail({ ...AT, RESEND_API_KEY: 'x' }, 'member@gmail.com', '123456');
+  assert.equal(r.ok, true);
+  assert.equal(r.channel, 'email');
+  assert.equal(r.smsTried, false);
+  assert.equal(r.maskedEmail, 'm***@gmail.com');
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes('resend'));
+});
+
+test('deliverOtpByEmail: skips SMS, calls webhook relay once', async () => {
+  const calls = mock(() => new Response('OK', { status: 200 }));
+  const r = await deliverOtpByEmail({ ...AT, NOTIFY_WEBHOOK: 'https://relay.example/x' }, 'trader@gmail.com', '654321');
+  assert.equal(r.ok, true);
+  assert.equal(r.channel, 'email');
+  assert.equal(r.smsTried, false);
+  assert.equal(r.maskedEmail, 't***@gmail.com');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://relay.example/x');
+});
+
+test('deliverOtpByEmail: returns not ok when no email provider is configured or email is empty', async () => {
+  const calls = mock(() => new Response('{}', { status: 200 }));
+  const noProvider = await deliverOtpByEmail(AT, 'member@gmail.com', '123456');
+  assert.equal(noProvider.ok, false);
+  assert.equal(noProvider.smsTried, false);
+  const emptyEmail = await deliverOtpByEmail({ ...AT, RESEND_API_KEY: 'x' }, '', '123456');
+  assert.equal(emptyEmail.ok, false);
+  assert.equal(emptyEmail.smsTried, false);
+  assert.equal(calls.length, 0);
+});
+
+test('deliverOtpByEmail: returns not ok when email provider fails', async () => {
+  const calls = mock(() => new Response('nope', { status: 500 }));
+  const r = await deliverOtpByEmail({ ...AT, RESEND_API_KEY: 'x' }, 'member@gmail.com', '123456');
+  assert.equal(r.ok, false);
+  assert.equal(r.smsTried, false);
+  assert.equal(calls.length, 1);
+});

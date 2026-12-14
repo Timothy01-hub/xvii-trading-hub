@@ -44,7 +44,7 @@ export function AuthPortal({
     setInfo(null);
   };
 
-  const handleRequestOtp = async (purpose: 'signup' | 'login' | 'recovery') => {
+  const handleRequestOtp = async (purpose: 'signup' | 'login' | 'recovery', preferChannel?: 'email') => {
     resetMessages();
     if (!clientValidators.isPhoneValid(phoneNumber)) {
       setError('Enter a valid Zambian phone number (e.g. +260 97 123 4567 or 0971234567).');
@@ -54,7 +54,12 @@ export function AuthPortal({
     try {
       const res = await apiFetch<{ sent: boolean; message: string; channel?: 'sms' | 'email' | 'preview'; maskedEmail?: string; previewOtp?: string }>('/api/auth/request-otp', {
         method: 'POST',
-        body: { phoneNumber, purpose, googleEmail: googleEmail.trim() || undefined },
+        body: {
+          phoneNumber,
+          purpose,
+          googleEmail: googleEmail.trim() || undefined,
+          ...(preferChannel ? { preferChannel } : {}),
+        },
       });
       setOtpSent(true);
       setPreviewOtp(res.previewOtp || null);
@@ -356,6 +361,18 @@ export function AuthPortal({
                     </button>
                   )}
                 </div>
+                {(mode === 'recover' || (mode === 'login' && loginMethod === 'otp')) && (
+                  <div className="mt-1.5 flex justify-end">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleRequestOtp(mode === 'recover' ? 'recovery' : 'login', 'email')}
+                      className="text-xs font-medium text-[var(--accent-text)] hover:underline disabled:opacity-50"
+                    >
+                      Email me the code instead
+                    </button>
+                  </div>
+                )}
               </div>
 
               {(mode === 'signup' || mode === 'bootstrap') && (
@@ -393,7 +410,9 @@ export function AuthPortal({
 
               {(mode === 'signup' || mode === 'recover' || (mode === 'login' && loginMethod === 'otp')) && (
                 <div>
-                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">6-Digit SMS Verification Code</label>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
+                    {mode === 'signup' ? '6-Digit SMS Verification Code' : '6-Digit Verification Code'}
+                  </label>
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-3.5" />
                     <input

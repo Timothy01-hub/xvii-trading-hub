@@ -87,3 +87,10 @@ export async function deliverOtp(env: Env, phone: string, email: string, code: s
   if (sent) return { ok: true, channel: 'email', smsTried: true, smsFailed: sms.reason, maskedEmail: maskEmailAddress(email) };
   return { ok: false, smsTried: true, smsFailed: sms.reason };
 }
+
+/** Email only (skips SMS). `email` must be non-empty. */
+export async function deliverOtpByEmail(env: Env, email: string, code: string): Promise<OtpDeliveryResult> {
+  const sent = await sendOtpEmail(env, email, code);
+  if (sent) return { ok: true, channel: 'email', smsTried: false, maskedEmail: maskEmailAddress(email) };
+  return { ok: false, smsTried: false };
+}

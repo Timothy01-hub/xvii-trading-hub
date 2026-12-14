@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { NextFunction, Request, Response, Router } from 'express';
 import express from 'express';
 import { randomInt } from 'node:crypto';
-import { deliverOtp } from './otp-delivery.ts';
+import { deliverOtp, deliverOtpByEmail } from './otp-delivery.ts';
 import { db, getSupabaseAdmin, IS_CLOUDFLARE_WORKER, KYC_STORAGE_ROOT, uid } from './db.ts';
 import {
   checkRateLimit,
@@ -520,6 +520,7 @@ export function createFoundationRouter(): Router {
     const ctx = extractClientContext(req);
     const phone = normalizeZambianPhone(sanitizeText(req.body?.phoneNumber, 30));
     const purpose = req.body?.purpose === 'login' || req.body?.purpose === 'recovery' ? req.body.purpose : 'signup';
+    const preferEmail = req.body?.preferChannel === 'email' && (purpose === 'login' || purpose === 'recovery');
 
     if (!isValidPhone(phone)) {
       res.status(400).json({ error: 'Please enter a valid Zambian phone number (e.g. +260 97 123 4567).' });
@@ -570,6 +571,49 @@ export function createFoundationRouter(): Router {
     }
 
     const env = process.env as Record<string, string | undefined>;
+    if (preferEmail) {
+      if (!fallbackEmail) {
+        db.prepare("UPDATE otp_challenges SET consumed_at = datetime('now') WHERE id = ?").run(challengeId);
+        res.json({
+          sent: true,
+          channel: 'email',
+          message: 'If this number is registered, the code has been emailed to the address on file.',
+        });
+        return;
+      }
+
+      const emailProviderConfigured = Boolean(env.RESEND_API_KEY || env.NOTIFY_WEBHOOK);
+      if (!emailProviderConfigured && process.env.NODE_ENV !== 'production') {
+        res.json({ sent: true, channel: 'preview', message: 'Verification code generated (development preview).', previewOtp: code });
+        return;
+      }
+
+      let emailResult: Awaited<ReturnType<typeof deliverOtpByEmail>>;
+      try {
+        emailResult = await deliverOtpByEmail(env, fallbackEmail, code);
+      } catch {
+        emailResult = { ok: false, smsTried: false };
+      }
+
+      if (!emailResult.ok) {
+        db.prepare("UPDATE otp_challenges SET consumed_at = datetime('now') WHERE id = ?").run(challengeId);
+        logActivity(null, 'otp_delivery_failed', 'auth', { phone, purpose, preferChannel: 'email', hadEmail: true }, ctx.ip, ctx.deviceFingerprint);
+        res.status(503).json({
+          error: 'We could not email your verification code right now. Please try sending the code by SMS instead.',
+        });
+        return;
+      }
+
+      logActivity(null, 'otp_delivered', 'auth', { phone, purpose, channel: 'email', preferChannel: 'email' }, ctx.ip, ctx.deviceFingerprint);
+      res.json({
+        sent: true,
+        channel: 'email',
+        maskedEmail: emailResult.maskedEmail,
+        message: 'A 6-digit verification code has been emailed to ' + emailResult.maskedEmail + '.',
+      });
+      return;
+    }
+
     const providerConfigured = Boolean((env.AT_USERNAME && env.AT_API_KEY) || env.RESEND_API_KEY || env.NOTIFY_WEBHOOK);
     if (!providerConfigured && process.env.NODE_ENV !== 'production') {
       // Local development only: no gateways wired in, so show the code in the UI.
