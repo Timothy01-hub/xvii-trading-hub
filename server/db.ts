@@ -1783,6 +1783,10 @@ function initChatTables(): void {
     if (!liveCols.includes(col)) db.exec('ALTER TABLE scheduled_live_classes ADD COLUMN ' + col + ' ' + type + ';');
   }
 
+  const lcaCols = (db.prepare('PRAGMA table_info(live_class_attendance)').all() as Array<{ name: string }>).map((c) => c.name);
+  if (!lcaCols.includes('is_muted')) db.exec('ALTER TABLE live_class_attendance ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0;');
+  if (!lcaCols.includes('removed_at')) db.exec('ALTER TABLE live_class_attendance ADD COLUMN removed_at TEXT;');
+
   db.prepare("INSERT OR IGNORE INTO chat_settings (key) VALUES ('default')").run();
   // Owner decision 2026-12-14: member-to-member DMs ON. Applied once (never overrides a later developer change).
   db.exec("CREATE TABLE IF NOT EXISTS chat_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))");

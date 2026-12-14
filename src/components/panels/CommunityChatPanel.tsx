@@ -65,6 +65,7 @@ interface LiveClass {
   title: string;
   description: string;
   hostName: string;
+  hostUserId?: string;
   startsAt: string;
   durationMinutes: number;
   status: string;
@@ -173,7 +174,7 @@ export function CommunityChatPanel({ currentUser, mode, onNavigate }: Props) {
         })}
       </div>
       {tab === 'rooms' && <RoomsView currentUser={currentUser} canModerate={canModerate} lastEvent={lastEvent} roomNonce={roomNonce} />}
-      {tab === 'live' && <LiveClassesView canHost={canHost} nonce={liveNonce} onNavigate={onNavigate} />}
+      {tab === 'live' && <LiveClassesView canHost={canHost} currentUser={currentUser} nonce={liveNonce} onNavigate={onNavigate} />}
       {tab === 'dm' && <DirectMessagesView currentUserId={currentUser.id} lastEvent={lastEvent} />}
       {tab === 'support' && <SupportView isSupport={isSupport && mode === 'staff'} lastEvent={lastEvent} />}
       {tab === 'mod' && canModerate && <ModerationView />}
@@ -553,14 +554,18 @@ function RoomsView({
 }
 
 // ---------------------------------------------------------------------------
-function LiveClassesView({ canHost, nonce, onNavigate }: { canHost: boolean; nonce: number; onNavigate?: (tab: string) => void }) {
+function LiveClassesView({ canHost, currentUser, nonce, onNavigate }: { canHost: boolean; currentUser: UserProfile; nonce: number; onNavigate?: (tab: string) => void }) {
   const [lockedMsg, setLockedMsg] = useState('');
   const [classes, setClasses] = useState<LiveClass[]>([]);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState('');
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [attendance, setAttendance] = useState<Array<{ userId: string; name: string; joinedAt: string }>>([]);
+  const [attendance, setAttendance] = useState<Array<{ userId: string; name: string; joinedAt: string; isMuted?: boolean; isRemoved?: boolean }>>([]);
   const [q, setQ] = useState('');
+  const me = currentUser;
+  const openClass = classes.find((c) => c.id === openId);
+  const openManage = canHost || me?.roleSlug === 'admin' || Boolean(openClass && me?.id && openClass.hostUserId === me.id);
+  const canManage = (lc: LiveClass) => canHost || me?.roleSlug === 'admin' || Boolean(me?.id && lc.hostUserId === me.id);
   const [form, setForm] = useState({ title: '', description: '', startsAt: '', durationMinutes: 60, plans: 'free_trial,standard,premium', externalStreamUrl: '' });
 
   const load = useCallback(async () => {
@@ -576,11 +581,11 @@ function LiveClassesView({ canHost, nonce, onNavigate }: { canHost: boolean; non
     if (!openId) return;
     try {
       setQuestions((await apiFetch<{ questions: Question[] }>('/api/chat/live-classes/' + openId + '/questions')).questions);
-      if (canHost) setAttendance((await apiFetch<{ attendance: Array<{ userId: string; name: string; joinedAt: string }> }>('/api/chat/live-classes/' + openId + '/attendance')).attendance);
+      if (openManage) setAttendance((await apiFetch<{ attendance: Array<{ userId: string; name: string; joinedAt: string }> }>('/api/chat/live-classes/' + openId + '/attendance')).attendance);
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [openId, canHost]);
+  }, [openId, openManage]);
   useEffect(() => {
     load();
     loadDetail();
@@ -690,17 +695,17 @@ function LiveClassesView({ canHost, nonce, onNavigate }: { canHost: boolean; non
               <button type="button" className={ghost} onClick={() => setOpenId(openId === lc.id ? '' : lc.id)}>
                 <MessageSquare className="w-3 h-3 inline" /> Q&A
               </button>
-              {canHost && lc.status === 'scheduled' && (
+              {canManage(lc) && lc.status === 'scheduled' && (
                 <button type="button" className={ghost} onClick={() => run(() => apiFetch('/api/chat/live-classes/' + lc.id, { method: 'PUT', body: { status: 'live' } }))}>
                   Go live
                 </button>
               )}
-              {canHost && lc.status === 'live' && (
+              {canManage(lc) && lc.status === 'live' && (
                 <button type="button" className={ghost} onClick={() => run(() => apiFetch('/api/chat/live-classes/' + lc.id, { method: 'PUT', body: { status: 'completed' } }))}>
                   End class
                 </button>
               )}
-              {canHost && lc.status === 'scheduled' && (
+              {canManage(lc) && lc.status === 'scheduled' && (
                 <button type="button" className={ghost} onClick={() => run(() => apiFetch('/api/chat/live-classes/' + lc.id, { method: 'PUT', body: { status: 'cancelled' } }))}>
                   Cancel
                 </button>
@@ -747,8 +752,29 @@ function LiveClassesView({ canHost, nonce, onNavigate }: { canHost: boolean; non
                     </span>
                   </div>
                 ))}
-                {canHost && attendance.length > 0 && (
-                  <p className="text-[11px] text-[var(--text-muted)]">Attendance: {attendance.map((a) => a.name).join(', ')}</p>
+                {canManage(lc) && attendance.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold text-[var(--text-muted)]">Participants ({attendance.length})</p>
+                    {attendance.map((a) => (
+                      <div key={a.userId} className="flex items-center justify-between gap-2 text-xs">
+                        <span className={a.isRemoved ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-secondary)]'}>
+                          {a.name}{a.isMuted && !a.isRemoved ? ' (muted)' : ''}{a.isRemoved ? ' (removed)' : ''}
+                        </span>
+                        {a.userId !== lc.hostUserId && (
+                          <span className="flex gap-1 shrink-0">
+                            {!a.isRemoved && (
+                              <button type="button" className={ghost} onClick={() => run(() => apiFetch('/api/chat/live-classes/' + lc.id + '/participants/' + a.userId, { method: 'POST', body: { action: a.isMuted ? 'unmute' : 'mute' } }))}>
+                                {a.isMuted ? 'Unmute' : 'Mute'}
+                              </button>
+                            )}
+                            <button type="button" className={ghost} onClick={() => { if (a.isRemoved || confirm('Remove ' + a.name + ' from this class?')) run(() => apiFetch('/api/chat/live-classes/' + lc.id + '/participants/' + a.userId, { method: 'POST', body: { action: a.isRemoved ? 'restore' : 'remove' } })); }}>
+                              {a.isRemoved ? 'Restore' : 'Remove'}
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}

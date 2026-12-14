@@ -688,6 +688,14 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
       const liveSession = db
         .prepare(`SELECT mute_all, slow_mode_seconds, room_locked FROM scheduled_live_classes WHERE room_id = ? AND status = 'live' LIMIT 1`)
         .get(roomId) as { mute_all: number; slow_mode_seconds: number; room_locked: number } | undefined;
+      const liveMute = db
+        .prepare(`SELECT 1 FROM live_class_attendance lca JOIN scheduled_live_classes slc ON slc.id = lca.live_class_id
+                  WHERE slc.room_id = ? AND slc.status = 'live' AND lca.user_id = ? AND lca.is_muted = 1 LIMIT 1`)
+        .get(roomId, userId);
+      if (liveMute && !isPrivileged) {
+        res.status(403).json({ error: 'The host has muted you in this live class.' });
+        return;
+      }
       if (liveSession?.room_locked || liveSession?.mute_all) {
         res.status(403).json({ error: 'Host has muted chat posting during this live session. Submit questions in the Q&A tab.' });
         return;
@@ -2197,8 +2205,14 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     res.status(201).json({ id });
   });
 
-  router.put('/chat/live-classes/:id', requireAuth, requirePermission('chat.live_classes'), (req: AuthedChatRequest, res: Response) => {
+  router.put('/chat/live-classes/:id', requireAuth, (req: AuthedChatRequest, res: Response) => {
     const id = String(req.params.id);
+    const hostCheck = db.prepare(`SELECT host_user_id FROM scheduled_live_classes WHERE id = ? LIMIT 1`).get(id) as { host_user_id: string } | undefined;
+    const mePut = req.authUser!;
+    if (!(mePut.roleSlug === 'developer' || mePut.roleSlug === 'admin' || mePut.permissions.includes('chat.live_classes') || hostCheck?.host_user_id === mePut.id)) {
+      res.status(403).json({ error: 'Only the host of this class or an admin can change it.' });
+      return;
+    }
     const existing = db.prepare(`SELECT * FROM scheduled_live_classes WHERE id = ? LIMIT 1`).get(id) as
       | Record<string, unknown>
       | undefined;
@@ -2247,17 +2261,69 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     res.json({ ok: true });
   });
 
-  router.get('/chat/live-classes/:id/attendance', requireAuth, requirePermission('chat.live_classes'), (req: AuthedChatRequest, res: Response) => {
+  router.get('/chat/live-classes/:id/attendance', requireAuth, (req: AuthedChatRequest, res: Response) => {
+    const hostRow = db.prepare(`SELECT host_user_id FROM scheduled_live_classes WHERE id = ? LIMIT 1`).get(String(req.params.id)) as { host_user_id: string } | undefined;
+    const canSeeAtt = req.authUser!.roleSlug === 'developer' || req.authUser!.roleSlug === 'admin' || req.authUser!.permissions.includes('chat.live_classes') || hostRow?.host_user_id === req.authUser!.id;
+    if (!canSeeAtt) {
+      res.status(403).json({ error: 'Only the host or an admin can view attendance.' });
+      return;
+    }
     const rows = db
       .prepare(
-        `SELECT lca.user_id, lca.joined_at, lca.last_seen_at, COALESCE(ua.chat_display_name, ua.full_name) as name, r.slug as role_slug
+        `SELECT lca.user_id, lca.joined_at, lca.last_seen_at, lca.is_muted, lca.removed_at, COALESCE(ua.chat_display_name, ua.full_name) as name, r.slug as role_slug
          FROM live_class_attendance lca JOIN user_accounts ua ON ua.id = lca.user_id JOIN roles r ON r.id = ua.role_id
          WHERE lca.live_class_id = ? ORDER BY lca.joined_at ASC`
       )
       .all(String(req.params.id)) as Array<Record<string, unknown>>;
     res.json({
-      attendance: rows.map((a) => ({ userId: a.user_id, name: a.name, roleSlug: a.role_slug, joinedAt: a.joined_at, lastSeenAt: a.last_seen_at })),
+      attendance: rows.map((a) => ({ userId: a.user_id, name: a.name, roleSlug: a.role_slug, joinedAt: a.joined_at, lastSeenAt: a.last_seen_at, isMuted: Boolean(a.is_muted), isRemoved: Boolean(a.removed_at) })),
     });
+  });
+
+  // Host controls: mute / unmute / remove / restore one participant (class host, admin or developer only)
+  router.post('/chat/live-classes/:id/participants/:userId', requireAuth, (req: AuthedChatRequest, res: Response) => {
+    const id = String(req.params.id);
+    const targetUserId = String(req.params.userId);
+    const live = db.prepare(`SELECT id, host_user_id, room_id FROM scheduled_live_classes WHERE id = ? LIMIT 1`).get(id) as
+      | { id: string; host_user_id: string; room_id: string | null }
+      | undefined;
+    if (!live) {
+      res.status(404).json({ error: 'Live class not found.' });
+      return;
+    }
+    const me = req.authUser!;
+    if (!(me.roleSlug === 'developer' || me.roleSlug === 'admin' || live.host_user_id === me.id)) {
+      res.status(403).json({ error: 'Only the host of this class or an admin can manage participants.' });
+      return;
+    }
+    const action = String(req.body?.action || '');
+    if (!['mute', 'unmute', 'remove', 'restore'].includes(action)) {
+      res.status(400).json({ error: 'Action must be mute, unmute, remove or restore.' });
+      return;
+    }
+    if (targetUserId === live.host_user_id) {
+      res.status(400).json({ error: 'The host cannot be muted or removed.' });
+      return;
+    }
+    const attended = db.prepare(`SELECT 1 FROM live_class_attendance WHERE live_class_id = ? AND user_id = ? LIMIT 1`).get(id, targetUserId);
+    if (!attended) {
+      res.status(404).json({ error: 'That member has not joined this class.' });
+      return;
+    }
+    if (action === 'mute' || action === 'unmute') {
+      db.prepare(`UPDATE live_class_attendance SET is_muted = ? WHERE live_class_id = ? AND user_id = ?`).run(action === 'mute' ? 1 : 0, id, targetUserId);
+    } else {
+      db.prepare(`UPDATE live_class_attendance SET removed_at = ? WHERE live_class_id = ? AND user_id = ?`).run(action === 'remove' ? new Date().toISOString() : null, id, targetUserId);
+      if (live.room_id) {
+        db.prepare(
+          `INSERT INTO chat_room_members (room_id, user_id, removed_at) VALUES (?, ?, ?)
+           ON CONFLICT(room_id, user_id) DO UPDATE SET removed_at = excluded.removed_at`
+        ).run(live.room_id, targetUserId, action === 'remove' ? new Date().toISOString().replace('T', ' ').slice(0, 19) : null);
+      }
+    }
+    logActivity(me.id, 'live_class_participant_' + action, 'chat', { liveClassId: id, targetUserId });
+    broadcastRealtimeEvent({ type: 'live_class_updated', payload: { liveClassId: id } });
+    res.json({ ok: true, action });
   });
 
   router.post('/chat/live-classes/:id/join', requireAuth, (req: AuthedChatRequest, res: Response) => {
@@ -2284,6 +2350,11 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
         res.status(403).json({ error: 'You cannot join live classes while banned from community chat.' });
         return;
       }
+    }
+    const removedRow = db.prepare(`SELECT removed_at FROM live_class_attendance WHERE live_class_id = ? AND user_id = ? LIMIT 1`).get(id, userId) as { removed_at: string | null } | undefined;
+    if (removedRow?.removed_at && !isHostJoin && req.authUser!.roleSlug !== 'admin') {
+      res.status(403).json({ error: 'You were removed from this live class by the host.' });
+      return;
     }
     const streamJ = resolveLiveStreamDescriptor(liveRow, { revealJoinUrl: true, hostAlways: isHostJoin });
     if (!streamJ.joinUrl) {
@@ -2340,6 +2411,11 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const text = sanitizeText(req.body?.questionText, 600);
     if (text.length < 4) {
       res.status(400).json({ error: 'Please write a clear question (at least 4 characters).' });
+      return;
+    }
+    const partState = db.prepare(`SELECT is_muted, removed_at FROM live_class_attendance WHERE live_class_id = ? AND user_id = ? LIMIT 1`).get(liveClassId, req.authUser!.id) as { is_muted: number; removed_at: string | null } | undefined;
+    if (partState?.removed_at || partState?.is_muted) {
+      res.status(403).json({ error: partState.removed_at ? 'You were removed from this live class by the host.' : 'The host has muted you in this live class.' });
       return;
     }
 
