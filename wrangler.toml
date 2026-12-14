@@ -12,6 +12,9 @@ preview_urls = false
 "express" = "./worker/express-shim.ts"
 "node:sqlite" = "./worker/sqlite-shim.ts"
 
+[ai]
+binding = "AI"
+
 [assets]
 directory = "./dist"
 binding = "ASSETS"

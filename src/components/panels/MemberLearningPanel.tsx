@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import { StudyHelperPanel } from './StudyHelperPanel';
 import { RichTextBlocks } from '../RichTextBlocks';
 import { CertificatePrintModal } from '../CertificatePrintModal';
 import type {
@@ -1366,6 +1367,7 @@ export function MemberLearningPanel({
         </div>
       )}
 
+      <StudyHelperPanel />
       <CertificatePrintModal certificate={certModal} onClose={() => setCertModal(null)} />
     </div>
   );

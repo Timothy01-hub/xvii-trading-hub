@@ -35,6 +35,7 @@ import { createPaymentRouter } from './payments/routes.ts';
 import { createLessonsRouter } from './lessons/routes.ts';
 import { createSignalsRouter } from './signals/routes.ts';
 import { createChatRouter } from './chat/routes.ts';
+import { createStudyHelperRouter } from './study-helper.ts';
 
 interface AuthedRequest extends Request {
   authUser?: {
@@ -2258,5 +2259,7 @@ export function createFoundationRouter(): Router {
     })
   );
 
+  // AI Study Helper (Workers AI)
+  router.use(createStudyHelperRouter(requireAuth as any));
   return router;
 }

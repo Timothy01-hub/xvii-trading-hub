@@ -20,6 +20,7 @@ interface Env {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<{ response?: string }> };
 }
 
 const SIGNALS_EVERY_MS = 5_000;
@@ -36,6 +37,7 @@ export class XviiApp extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     bindSqlStorage(ctx.storage as any);
+    (globalThis as any).__XVII_WORKERS_AI = env.AI;
     ctx.blockConcurrencyWhile(async () => {
       initDatabase();
       this.app = buildApp(() => this.healthDeep());
