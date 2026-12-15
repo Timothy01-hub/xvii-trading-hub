@@ -3,13 +3,15 @@ import { RefreshCw, X } from 'lucide-react';
 import { extractBundleSrc, getLoadedBundleSrc } from '../lib/app-version';
 
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60_000;
-const AUTO_RELOAD_COOLDOWN_MS = 10 * 60_000;
+const AUTO_RELOAD_COOLDOWN_MS = 2 * 60_000;
+const JUST_OPENED_WINDOW_MS = 20_000;
 const AUTO_RELOAD_STORAGE_KEY = 'xvii_last_auto_reload_at';
 
 export function UpdatePrompt() {
   const [updateReady, setUpdateReady] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const reloadingRef = useRef(false);
+  const openedAtRef = useRef(Date.now());
 
   const triggerReload = () => {
     if (reloadingRef.current) return;
@@ -28,7 +30,7 @@ export function UpdatePrompt() {
 
     const handleVersionDetected = () => {
       if (!mounted) return;
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || Date.now() - openedAtRef.current < JUST_OPENED_WINDOW_MS) {
         try {
           const lastRaw = window.sessionStorage.getItem(AUTO_RELOAD_STORAGE_KEY);
           const lastMs = lastRaw ? Number(lastRaw) : 0;
@@ -96,6 +98,7 @@ export function UpdatePrompt() {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
+        openedAtRef.current = Date.now();
         void checkForUpdate();
       }
     };
