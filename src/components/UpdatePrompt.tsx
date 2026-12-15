@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
+import { extractBundleSrc, getLoadedBundleSrc } from '../lib/app-version';
 
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60_000;
+const AUTO_RELOAD_COOLDOWN_MS = 10 * 60_000;
+const AUTO_RELOAD_STORAGE_KEY = 'xvii_last_auto_reload_at';
 
 export function UpdatePrompt() {
   const [updateReady, setUpdateReady] = useState(false);
@@ -19,18 +22,33 @@ export function UpdatePrompt() {
   };
 
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      return;
-    }
-
     let mounted = true;
-    let hadController = Boolean(navigator.serviceWorker.controller);
+    const hasSw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
+    let hadController = hasSw ? Boolean(navigator.serviceWorker.controller) : false;
 
-    const checkForUpdate = async () => {
-      try {
-        if (mounted) {
-          setDismissed(false);
+    const handleVersionDetected = () => {
+      if (!mounted) return;
+      if (document.visibilityState === 'hidden') {
+        try {
+          const lastRaw = window.sessionStorage.getItem(AUTO_RELOAD_STORAGE_KEY);
+          const lastMs = lastRaw ? Number(lastRaw) : 0;
+          const now = Date.now();
+          if (!Number.isFinite(lastMs) || now - lastMs >= AUTO_RELOAD_COOLDOWN_MS) {
+            window.sessionStorage.setItem(AUTO_RELOAD_STORAGE_KEY, String(now));
+            triggerReload();
+            return;
+          }
+        } catch {
+          // Storage unavailable: skip auto-reload and fall back to banner
         }
+      }
+      setUpdateReady(true);
+      setDismissed(false);
+    };
+
+    const checkServiceWorkerUpdate = async () => {
+      try {
+        if (!hasSw || navigator.onLine === false) return;
         const reg =
           (await navigator.serviceWorker.getRegistration('/')) ||
           (await navigator.serviceWorker.getRegistration()) ||
@@ -43,17 +61,37 @@ export function UpdatePrompt() {
       }
     };
 
+    const checkBundleVersion = async () => {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        const loadedSrc = getLoadedBundleSrc();
+        if (!loadedSrc) return;
+        const resp = await fetch(`/?v=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) return;
+        const html = await resp.text();
+        const latestSrc = extractBundleSrc(html);
+        if (latestSrc && latestSrc !== loadedSrc) {
+          handleVersionDetected();
+        }
+      } catch {
+        // Ignore offline, fetch, or parse errors
+      }
+    };
+
+    const checkForUpdate = async () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (mounted) {
+        setDismissed(false);
+      }
+      await Promise.all([checkServiceWorkerUpdate(), checkBundleVersion()]);
+    };
+
     const onControllerChange = () => {
       if (!hadController) {
         hadController = true;
         return;
       }
-      if (document.visibilityState === 'hidden') {
-        triggerReload();
-      } else if (mounted) {
-        setUpdateReady(true);
-        setDismissed(false);
-      }
+      handleVersionDetected();
     };
 
     const onVisibilityChange = () => {
@@ -62,7 +100,9 @@ export function UpdatePrompt() {
       }
     };
 
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    if (hasSw) {
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
     document.addEventListener('visibilitychange', onVisibilityChange);
     const intervalId = window.setInterval(() => {
       void checkForUpdate();
@@ -74,7 +114,9 @@ export function UpdatePrompt() {
       mounted = false;
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      if (hasSw) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
     };
   }, []);
 
