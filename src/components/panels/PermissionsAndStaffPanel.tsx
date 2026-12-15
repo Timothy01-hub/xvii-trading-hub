@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Shield, Check, Lock } from 'lucide-react';
+import { UserPlus, Shield, Check, Lock, Search } from 'lucide-react';
 import { apiFetch, clientValidators } from '../../lib/api';
 import type { PermissionItem, RoleSlug, UserProfile } from '../../types/foundation';
 
@@ -13,6 +13,14 @@ interface ManagedUser {
   permissions: string[];
   accountStatus: string;
   createdBy: string | null;
+  createdAt: string;
+}
+
+interface PromotableMember {
+  id: string;
+  fullName: string;
+  phoneNumber: string;
+  googleEmail: string;
   createdAt: string;
 }
 
@@ -40,6 +48,15 @@ export function PermissionsAndStaffPanel({ currentUser }: PermissionsAndStaffPan
   const [editingPerms, setEditingPerms] = useState<string[]>([]);
   const [editReason, setEditReason] = useState('');
 
+  const canManageStaff =
+    isDeveloper || (currentUser.roleSlug === 'admin' && currentUser.permissions.includes('staff.manage'));
+  const [memberSearch, setMemberSearch] = useState('');
+  const [promotableMembers, setPromotableMembers] = useState<PromotableMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState<string | null>(null);
+  const [promotingMember, setPromotingMember] = useState<PromotableMember | null>(null);
+  const [promotePerms, setPromotePerms] = useState<string[]>([]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -60,6 +77,32 @@ export function PermissionsAndStaffPanel({ currentUser }: PermissionsAndStaffPan
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const loadPromotableMembers = useCallback(
+    async (searchText: string) => {
+      if (!canManageStaff) return;
+      setMembersLoading(true);
+      setMembersError(null);
+      try {
+        const qs = searchText.trim() ? `?search=${encodeURIComponent(searchText.trim())}` : '';
+        const res = await apiFetch<{ members: PromotableMember[] }>(`/api/rbac/promotable-members${qs}`);
+        setPromotableMembers(res.members);
+      } catch (err) {
+        setMembersError(err instanceof Error ? err.message : 'Unable to load existing members.');
+      } finally {
+        setMembersLoading(false);
+      }
+    },
+    [canManageStaff]
+  );
+
+  useEffect(() => {
+    if (!canManageStaff) return;
+    const timer = window.setTimeout(() => {
+      loadPromotableMembers(memberSearch);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [canManageStaff, memberSearch, loadPromotableMembers]);
 
   const canDelegate = (permCode: string) => isDeveloper || currentUser.permissions.includes(permCode);
 
@@ -105,6 +148,34 @@ export function PermissionsAndStaffPanel({ currentUser }: PermissionsAndStaffPan
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const togglePromotePerm = (code: string) => {
+    if (!canDelegate(code)) return;
+    setPromotePerms((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  };
+
+  const handleConfirmPromote = async () => {
+    if (!promotingMember) return;
+    setError(null);
+    setSuccess(null);
+    setSaving(true);
+    try {
+      await apiFetch(`/api/rbac/members/${promotingMember.id}/make-staff`, {
+        method: 'POST',
+        body: { permissionCodes: promotePerms },
+      });
+      setSuccess(
+        `${promotingMember.fullName} promoted to Staff with ${promotePerms.length} delegated permission(s).`
+      );
+      setPromotingMember(null);
+      setPromotePerms([]);
+      await Promise.all([loadPromotableMembers(memberSearch), loadData()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to promote member to Staff.');
     } finally {
       setSaving(false);
     }
@@ -392,6 +463,130 @@ export function PermissionsAndStaffPanel({ currentUser }: PermissionsAndStaffPan
           )}
         </section>
       </div>
+
+      {canManageStaff && (
+        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <UserPlus className="w-4 h-4 text-[var(--accent-text)]" />
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Add an existing member to Staff</h3>
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
+              <input
+                type="search"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Search name, phone, or email..."
+                aria-label="Search existing members"
+                className="w-full h-10 pl-9 pr-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+              />
+            </div>
+          </div>
+
+          {membersError && (
+            <div className="p-3.5 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-sm">
+              {membersError}
+            </div>
+          )}
+
+          {promotingMember && (
+            <div className="p-4 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--accent-border)] space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Promote {promotingMember.fullName} to Staff?
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  {promotingMember.fullName} will become Staff with no permissions unless you tick some below.
+                </p>
+              </div>
+              <div className="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(isDeveloper ? allPermissions : allPermissions.filter((p) => canDelegate(p.code))).map((perm) => {
+                  const checked = promotePerms.includes(perm.code);
+                  return (
+                    <label
+                      key={perm.id}
+                      className="flex items-start gap-2 text-xs p-2.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] cursor-pointer hover:opacity-95"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => togglePromotePerm(perm.code)}
+                        className="mt-0.5 accent-emerald-600"
+                      />
+                      <div className="min-w-0">
+                        <span className="block font-medium text-[var(--text-primary)]">{perm.name}</span>
+                        <span className="block text-[var(--text-muted)] mt-0.5">{perm.description}</span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleConfirmPromote}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-medium hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {saving ? 'Promoting...' : 'Confirm'}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setPromotingMember(null);
+                    setPromotePerms([]);
+                  }}
+                  className="px-4 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:opacity-90"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {membersLoading ? (
+            <div className="space-y-3">
+              <div className="h-14 rounded-lg bg-[var(--bg-surface-muted)] animate-pulse" />
+              <div className="h-14 rounded-lg bg-[var(--bg-surface-muted)] animate-pulse" />
+            </div>
+          ) : promotableMembers.length === 0 ? (
+            <div className="p-8 text-center border border-dashed border-[var(--border-strong)] rounded-lg text-sm text-[var(--text-muted)]">
+              {memberSearch.trim()
+                ? 'No active members match your search.'
+                : 'No active members available to promote.'}
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {promotableMembers.map((m) => (
+                <div key={m.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text-primary)] truncate">{m.fullName}</p>
+                    <p className="text-xs text-[var(--text-muted)] font-mono truncate">
+                      {m.phoneNumber} · {m.googleEmail}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      setError(null);
+                      setSuccess(null);
+                      setPromotingMember(m);
+                      setPromotePerms([]);
+                    }}
+                    className="px-3.5 py-2 rounded-lg border border-[var(--border-strong)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] whitespace-nowrap shrink-0 min-h-[36px] disabled:opacity-60"
+                  >
+                    Make Staff
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

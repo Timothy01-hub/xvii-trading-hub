@@ -1821,6 +1821,208 @@ export function createFoundationRouter(): Router {
     }
   });
 
+  function runInTxn<T>(fn: () => T): T {
+    const maybeTxnDb = db as unknown as { transaction?: <R>(cb: () => R) => R };
+    if (typeof maybeTxnDb.transaction === 'function') {
+      return maybeTxnDb.transaction(fn);
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      db.exec('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+      throw err;
+    }
+  }
+
+  // Developer or Admin (with staff.manage): Search active members eligible to be promoted to Staff
+  router.get('/rbac/promotable-members', requireAuth, requirePermission('staff.manage'), (req: AuthedRequest, res: Response) => {
+    if (req.authUser!.roleSlug !== 'developer' && req.authUser!.roleSlug !== 'admin') {
+      res.status(403).json({ error: 'Only Developers or authorized Admins can view promotable members.' });
+      return;
+    }
+
+    const search = sanitizeText(req.query?.search, 120);
+    const rawLimit = Number(req.query?.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.floor(rawLimit), 100) : 50;
+
+    const escaped = search.toLowerCase().replace(/[\\%_]/g, '\\$&');
+    const like = `%${escaped}%`;
+
+    const rows = (
+      search
+        ? db
+            .prepare(
+              `SELECT ua.id, ua.full_name, ua.phone_number, ua.google_email, ua.created_at
+               FROM user_accounts ua
+               JOIN roles r ON r.id = ua.role_id
+               WHERE r.slug = 'member'
+                 AND ua.account_status = 'active'
+                 AND (
+                   LOWER(ua.full_name) LIKE ? ESCAPE '\\'
+                   OR LOWER(ua.phone_number) LIKE ? ESCAPE '\\'
+                   OR LOWER(ua.google_email) LIKE ? ESCAPE '\\'
+                 )
+               ORDER BY ua.created_at DESC
+               LIMIT ?`
+            )
+            .all(like, like, like, limit)
+        : db
+            .prepare(
+              `SELECT ua.id, ua.full_name, ua.phone_number, ua.google_email, ua.created_at
+               FROM user_accounts ua
+               JOIN roles r ON r.id = ua.role_id
+               WHERE r.slug = 'member' AND ua.account_status = 'active'
+               ORDER BY ua.created_at DESC
+               LIMIT ?`
+            )
+            .all(limit)
+    ) as Array<{ id: string; full_name: string; phone_number: string; google_email: string; created_at: string }>;
+
+    res.json({
+      members: rows.map((u) => ({
+        id: u.id,
+        fullName: u.full_name,
+        phoneNumber: u.phone_number,
+        googleEmail: u.google_email,
+        createdAt: u.created_at,
+      })),
+    });
+  });
+
+  // Developer or Admin (with staff.manage): Promote an existing active Member to Staff
+  router.post('/rbac/members/:id/make-staff', requireAuth, requirePermission('staff.manage'), checkIdempotency, (req: AuthedRequest, res: Response) => {
+    const ctx = extractClientContext(req);
+    if (req.authUser!.roleSlug !== 'developer' && req.authUser!.roleSlug !== 'admin') {
+      recordAttackAndMaybeBlock({
+        ipAddress: ctx.ip,
+        deviceFingerprint: ctx.deviceFingerprint,
+        userAgent: ctx.userAgent,
+        endpoint: req.originalUrl,
+        method: req.method,
+        ruleTriggered: 'privilege_escalation',
+        severity: 'high',
+        payloadSummary: { actorId: req.authUser!.id, targetId: req.params.id },
+        alertTitle: 'Non-Developer/Admin attempted to promote a member to Staff',
+      });
+      res.status(403).json({ error: 'Only Developers or authorized Admins can promote members to Staff.' });
+      return;
+    }
+
+    const targetId = sanitizeText(req.params.id, 128);
+    if (!targetId || targetId === req.authUser!.id) {
+      res.status(400).json({ error: 'You cannot promote your own account.' });
+      return;
+    }
+
+    const target = db
+      .prepare(
+        `SELECT ua.id, ua.account_status, r.slug as role_slug
+         FROM user_accounts ua
+         JOIN roles r ON r.id = ua.role_id
+         WHERE ua.id = ?
+         LIMIT 1`
+      )
+      .get(targetId) as { id: string; account_status: string; role_slug: string } | undefined;
+
+    if (!target) {
+      res.status(404).json({ error: 'Member account not found.' });
+      return;
+    }
+    if (target.role_slug !== 'member') {
+      res.status(400).json({ error: 'Only existing Member accounts can be promoted to Staff.' });
+      return;
+    }
+    if (target.account_status !== 'active') {
+      res.status(400).json({ error: 'Only active Member accounts can be promoted to Staff.' });
+      return;
+    }
+
+    const requestedCodes: string[] = Array.isArray(req.body?.permissionCodes)
+      ? Array.from(new Set(req.body.permissionCodes.map((c: unknown) => sanitizeText(c, 64)).filter(Boolean)))
+      : [];
+
+    // Enforce Admin delegation ceiling
+    if (req.authUser!.roleSlug === 'admin') {
+      const actorSet = new Set(req.authUser!.permissions);
+      const unauthorized = requestedCodes.filter((c) => !actorSet.has(c));
+      if (unauthorized.length > 0) {
+        recordAttackAndMaybeBlock({
+          ipAddress: ctx.ip,
+          deviceFingerprint: ctx.deviceFingerprint,
+          userAgent: ctx.userAgent,
+          endpoint: req.originalUrl,
+          method: req.method,
+          ruleTriggered: 'privilege_escalation',
+          severity: 'high',
+          payloadSummary: { actorId: req.authUser!.id, targetId, unauthorized },
+          alertTitle: `Admin attempted to delegate unheld permissions (${unauthorized.join(', ')})`,
+        });
+        res.status(403).json({ error: 'Admins can only delegate permissions they themselves hold.' });
+        return;
+      }
+    }
+
+    const permRows = db.prepare(`SELECT id, code FROM permissions`).all() as Array<{ id: string; code: string }>;
+    const permMap = new Map(permRows.map((p) => [p.code, p.id]));
+    const grantedCodes: string[] = [];
+
+    try {
+      runInTxn(() => {
+        const updated = db
+          .prepare(
+            `UPDATE user_accounts
+             SET role_id = 'role-staff', created_by = ?, updated_at = datetime('now')
+             WHERE id = ? AND role_id = 'role-member' AND account_status = 'active'`
+          )
+          .run(req.authUser!.id, targetId);
+
+        if (!updated.changes) {
+          throw new Error('PROMOTE_TARGET_CHANGED');
+        }
+
+        db.prepare(`DELETE FROM user_permission_overrides WHERE user_id = ?`).run(targetId);
+
+        for (const code of requestedCodes) {
+          const permId = permMap.get(code);
+          if (permId) {
+            db.prepare(`
+              INSERT INTO user_permission_overrides (id, user_id, permission_id, granted, assigned_by)
+              VALUES (?, ?, ?, 1, ?)
+            `).run(uid(), targetId, permId, req.authUser!.id);
+            grantedCodes.push(code);
+          }
+        }
+
+        db.prepare(`
+          INSERT INTO role_permission_audit_log (id, actor_user_id, target_user_id, action, previous_state, new_state, reason, ip_address)
+          VALUES (?, ?, ?, 'promote_member_to_staff', ?, ?, 'Promoted existing member to Staff', ?)
+        `).run(
+          uid(),
+          req.authUser!.id,
+          targetId,
+          JSON.stringify({ role: 'member' }),
+          JSON.stringify({ role: 'staff', permissions: grantedCodes }),
+          ctx.ip
+        );
+      });
+
+      res.json({ id: targetId, permissions: grantedCodes });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'PROMOTE_TARGET_CHANGED') {
+        res.status(400).json({ error: 'Only active Member accounts can be promoted to Staff.' });
+        return;
+      }
+      throw err;
+    }
+  });
+
   // Update permissions on Admin (Developer only) or Staff (Developer or creating Admin within own limits)
   router.put('/rbac/users/:id/permissions', requireAuth, (req: AuthedRequest, res: Response) => {
     const ctx = extractClientContext(req);
