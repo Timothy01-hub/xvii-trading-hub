@@ -32,6 +32,7 @@ import { AppShell, type NavItem } from './components/AppShell';
 import { BrandMark } from './components/BrandMark';
 import { ChartAlertBanner } from './components/ChartAlertBanner';
 import { NotificationCenterDrawer } from './components/NotificationCenterDrawer';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { OverviewPanel } from './components/panels/OverviewPanel';
 import { PermissionsAndStaffPanel } from './components/panels/PermissionsAndStaffPanel';
 import { KycAndCompliancePanel } from './components/panels/KycAndCompliancePanel';
@@ -184,6 +185,7 @@ function AppContent() {
       )}
 
       <LegalModal document={activeLegalDoc} onClose={() => setOpenLegalType(null)} />
+      <UpdatePrompt />
     </IsolatedErrorBoundary>
   );
 }
