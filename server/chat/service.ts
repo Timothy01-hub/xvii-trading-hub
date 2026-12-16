@@ -4,6 +4,7 @@ import { logActivity, logErrorToDb } from '../security.ts';
 import { enqueueNotificationsForUsers } from '../notifications/service.ts';
 import { resolveMemberSignalEntitlement } from '../signals/service.ts';
 import { deleteChatAttachmentObjects } from './filter.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface ChatSettings {
   dmEnabled: boolean;
@@ -127,9 +128,11 @@ export function canUserAccessRoom(
   if (mem?.removed_at) return { allowed: false, reason: 'You have been removed from this room by a moderator.' };
   const ent = getEffectiveChatMemberPlan(userId);
   if (!ent.isActive) return { allowed: false, reason: 'An active membership is required for community chat.' };
-  const plans = parseJsonArray(room.allowed_plan_slugs);
-  if (plans.length > 0 && !plans.includes(ent.planSlug)) {
-    return { allowed: false, reason: 'This room is for ' + plans.join(' / ') + ' members.' };
+  if (areSubscriptionsEnforced()) {
+    const plans = parseJsonArray(room.allowed_plan_slugs);
+    if (plans.length > 0 && !plans.includes(ent.planSlug)) {
+      return { allowed: false, reason: 'This room is for ' + plans.join(' / ') + ' members.' };
+    }
   }
   void permissions;
   return { allowed: true, room };
@@ -276,6 +279,7 @@ export function canJoinLiveVideoRooms(userId: string, roleSlug: string, permissi
   if (roleSlug !== 'member') return false;
   const ua = db.prepare('SELECT account_status FROM user_accounts WHERE id = ? LIMIT 1').get(userId) as { account_status: string } | undefined;
   if (!ua || ua.account_status !== 'active') return false;
+  if (!areSubscriptionsEnforced()) return true;
   const ent = resolveMemberSignalEntitlement(userId, 'member', []);
   if (!ent.isActive || ent.isTrial || !ent.planSlug || ent.planSlug === 'free_trial') return false;
   const plan = db.prepare('SELECT price, billing_period FROM plans WHERE slug = ? LIMIT 1').get(ent.planSlug) as { price: number; billing_period: string } | undefined;

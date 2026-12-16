@@ -154,7 +154,8 @@ export function MemberDashboard({
   };
 
   const sub = user.subscription;
-  const isBlocked = Boolean(user.membership?.isBlockedByTrial);
+  const subscriptionsEnforced = user.subscriptionsEnforced !== false;
+  const isBlocked = subscriptionsEnforced && Boolean(user.membership?.isBlockedByTrial);
   const currentPlanLabel = sub ? sub.planName : user.membership?.tierName || 'Free Trial (30 Days)';
   const currentDaysLeft = sub ? sub.daysRemaining : user.membership?.daysRemaining ?? 30;
   const currentStatusLabel = sub ? sub.status : user.membership?.status || 'trialing';
@@ -245,7 +246,7 @@ export function MemberDashboard({
               </button>
             </div>
 
-            {sub?.status === 'grace' && (
+            {subscriptionsEnforced && sub?.status === 'grace' && (
               <div className="p-4 rounded-xl bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning-text)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -399,7 +400,7 @@ export function MemberDashboard({
 
                 <div>
                   {learningHome?.recommendedNext ? (
-                    learningHome.recommendedNext.hasAccess ? (
+                    learningHome.recommendedNext.hasAccess || !subscriptionsEnforced ? (
                       <button
                         type="button"
                         onClick={() =>

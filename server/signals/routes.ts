@@ -21,6 +21,7 @@ import {
   resolveMemberSignalEntitlement,
   safeJsonParse,
 } from './service.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface AuthedSignalsRequest extends Request {
   authUser?: {
@@ -127,7 +128,7 @@ export function createSignalsRouter(deps: RouterMiddlewareDeps) {
 
     const unsubscribe = subscribeRealtimeEvents((evt) => {
       if (evt.targetUserId && evt.targetUserId !== userId) return;
-      if (evt.targetPlans && evt.targetPlans.length > 0 && entitlement.planSlug) {
+      if (areSubscriptionsEnforced() && evt.targetPlans && evt.targetPlans.length > 0 && entitlement.planSlug) {
         if (
           roleSlug === 'member' &&
           !evt.targetPlans.includes(entitlement.planSlug)
@@ -256,7 +257,7 @@ export function createSignalsRouter(deps: RouterMiddlewareDeps) {
     const visibleRows = rows.filter((r) => {
       if (isPrivileged) return true;
       const plans = safeJsonParse<string[]>(r.target_plans, ['free_trial', 'standard', 'premium']);
-      if (entitlement.planSlug && !plans.includes(entitlement.planSlug)) return false;
+      if (areSubscriptionsEnforced() && entitlement.planSlug && !plans.includes(entitlement.planSlug)) return false;
       const group = String(r.target_custom_group || 'all');
       if (group === 'large_accounts' && profile.accountSizeUsd < 1000) return false;
       if (group === 'micro_accounts' && profile.accountSizeUsd > 500) return false;

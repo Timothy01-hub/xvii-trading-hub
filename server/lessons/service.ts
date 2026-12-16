@@ -1,6 +1,7 @@
 import { db, uid } from '../db.ts';
 import { logActivity, logErrorToDb } from '../security.ts';
 import { enqueueNotificationsForUsers, resolveAudienceUserIds } from '../notifications/service.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface EffectiveEntitlement {
   planSlug: string | null;
@@ -24,6 +25,29 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
     return {
       planSlug: 'premium',
       planName: 'Staff / Content Access',
+      isActive: true,
+      isExpiredOrBlocked: false,
+      featureFlags: { lessons_full: true, lessons_preview: true },
+    };
+  }
+
+  const ua = db.prepare(`SELECT account_status FROM user_accounts WHERE id = ? LIMIT 1`).get(userId) as
+    | { account_status: string }
+    | undefined;
+  if (!ua || ua.account_status !== 'active') {
+    return {
+      planSlug: null,
+      planName: 'Account Inactive',
+      isActive: false,
+      isExpiredOrBlocked: true,
+      featureFlags: {},
+    };
+  }
+
+  if (!areSubscriptionsEnforced()) {
+    return {
+      planSlug: 'premium',
+      planName: 'Open Access',
       isActive: true,
       isExpiredOrBlocked: false,
       featureFlags: { lessons_full: true, lessons_preview: true },
@@ -139,6 +163,10 @@ export function checkLessonAccess(params: {
       allowed: false,
       lockReason: 'Your trial or subscription has expired. Renew a plan to restore full lesson access (your progress is saved).',
     };
+  }
+
+  if (!areSubscriptionsEnforced()) {
+    return { allowed: true, lockReason: null };
   }
 
   // Developer explicitly marked Free Preview

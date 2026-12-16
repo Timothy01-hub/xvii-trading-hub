@@ -56,6 +56,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
   const [refundPaymentId, setRefundPaymentId] = useState<string | null>(null);
   const [refundReason, setRefundReason] = useState('');
 
+  const [enforced, setEnforced] = useState<boolean>(user.subscriptionsEnforced !== false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
   const loadData = useCallback(async () => {
     setError(null);
     try {
-      const [plansRes, settingsRes, myRes] = await Promise.all([
+      const [plansRes, settingsRes, myRes, statusRes] = await Promise.all([
         apiFetch<{ plans: PlanRecord[] }>('/api/plans'),
         apiFetch<{ settings: PaymentSettings }>('/api/payments/settings'),
         apiFetch<{
@@ -73,6 +74,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
           refunds: RefundRecord[];
           notifications: RenewalNotificationRecord[];
         }>('/api/payments/my'),
+        apiFetch<{ enforced: boolean }>('/api/app/subscription-status'),
       ]);
       setPlans(plansRes.plans);
       setSettings(settingsRes.settings);
@@ -80,6 +82,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
       setReceipts(myRes.receipts);
       setRefunds(myRes.refunds);
       setNotifications(myRes.notifications);
+      setEnforced(statusRes.enforced);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load plans and payment history.');
     } finally {
@@ -105,6 +108,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
   }, []);
 
   const handleSelectPlan = async (plan: PlanRecord) => {
+    if (!enforced) return;
     setError(null);
     setMessage(null);
     setActivePayment(null);
@@ -298,8 +302,14 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
         </div>
       )}
 
+      {!enforced && (
+        <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)]">
+          All features are currently open to everyone.
+        </div>
+      )}
+
       {/* Renewal Notification Records */}
-      {notifications.length > 0 && (
+      {enforced && notifications.length > 0 && (
         <div className="space-y-2">
           {notifications.map((n) => (
             <div
@@ -582,14 +592,15 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
                         ) : (
                           <button
                             type="button"
+                            disabled={!enforced}
                             onClick={() => handleSelectPlan(p)}
-                            className={`w-full py-2.5 px-4 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
-                              isSelected
+                            className={`w-full py-2.5 px-4 rounded-lg text-sm font-medium min-h-[44px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isSelected && enforced
                                 ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
                                 : 'border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]'
                             }`}
                           >
-                            {isSelected ? 'Selected for Checkout' : `Choose ${p.name}`}
+                            {!enforced ? 'Payments Paused' : isSelected ? 'Selected for Checkout' : `Choose ${p.name}`}
                           </button>
                         )}
                       </div>
@@ -599,7 +610,7 @@ export function MemberBillingPanel({ user, section, onUserUpdated, onOpenLegal }
               )}
 
               {/* Checkout Form */}
-              {selectedPlan && preview && (
+              {enforced && selectedPlan && preview && (
                 <form
                   onSubmit={handleInitiatePayment}
                   className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 space-y-6"

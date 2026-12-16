@@ -379,7 +379,7 @@ function RoomsView({
     }
   };
 
-  if (boot && isMember && !boot.entitlement.isActive) {
+  if (currentUser.subscriptionsEnforced !== false && boot && isMember && !boot.entitlement.isActive) {
     return (
       <div className={card + ' p-8 text-center space-y-2'}>
         <Lock className="w-8 h-8 mx-auto text-[var(--text-muted)]" />
@@ -683,7 +683,11 @@ function LiveClassesView({ canHost, currentUser, nonce, onNavigate }: { canHost:
     try {
       const r = await apiFetch<{ liveClasses: LiveClass[]; liveClassesLocked?: boolean; liveClassesLockMessage?: string | null }>('/api/chat/live-classes');
       setClasses(r.liveClasses);
-      setLockedMsg(r.liveClassesLocked ? r.liveClassesLockMessage || 'Live classes are for paying members.' : '');
+      setLockedMsg(
+        currentUser.subscriptionsEnforced !== false && r.liveClassesLocked
+          ? r.liveClassesLockMessage || 'Live classes are for paying members.'
+          : ''
+      );
     } catch (e) {
       setError((e as Error).message);
     }

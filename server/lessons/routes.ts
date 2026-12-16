@@ -25,6 +25,7 @@ import {
   resolveUserLearningEntitlement,
   writeLessonAuditLog,
 } from './service.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 import { enqueueNotificationsForUsers, resolveAudienceUserIds } from '../notifications/service.ts';
 
 export interface AuthedLessonRequest extends Request {
@@ -373,10 +374,11 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
           req.authUser!.roleSlug === 'developer' ||
           req.authUser!.permissions.includes('lessons.edit') ||
           (!ent.isExpiredOrBlocked &&
-            ent.planSlug !== null &&
-            ent.planSlug !== 'free_trial' &&
-            (allowedPlans.includes(ent.planSlug) ||
-              (ent.featureFlags.lessons_full === true && allowedPlans.includes('standard'))));
+            (!areSubscriptionsEnforced() ||
+              (ent.planSlug !== null &&
+                ent.planSlug !== 'free_trial' &&
+                (allowedPlans.includes(ent.planSlug) ||
+                  (ent.featureFlags.lessons_full === true && allowedPlans.includes('standard'))))));
 
         const hasAnyPreview = !ent.isExpiredOrBlocked && (freePreviewCount > 0 || (ent.planSlug === 'free_trial' && totalLessons > 0));
         const isFreeTierCourse = allowedPlans.includes('free_trial');

@@ -66,6 +66,7 @@ export interface UserProfile {
     isBlockedByTrial: boolean;
   } | null;
   subscription?: SubscriptionSummary | null;
+  subscriptionsEnforced?: boolean;
   renewalRemindersCount?: number;
   locationStatus: 'allowed' | 'blocked' | 'gps_required' | 'pending';
   locationReason?: string | null;

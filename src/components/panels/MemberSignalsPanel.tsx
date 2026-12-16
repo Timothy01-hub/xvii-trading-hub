@@ -216,6 +216,8 @@ export function MemberSignalsPanel({
     }
   };
 
+  const subscriptionsEnforced = user.subscriptionsEnforced !== false;
+
   if (loading && activeSignals.length === 0 && !blocked && acknowledged) {
     return (
       <div className="p-8 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-sm text-[var(--text-muted)]">
@@ -224,7 +226,7 @@ export function MemberSignalsPanel({
     );
   }
 
-  if (blocked) {
+  if (blocked && subscriptionsEnforced) {
     return (
       <div className="max-w-2xl mx-auto bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 sm:p-8 space-y-4">
         <div className="w-11 h-11 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
@@ -339,7 +341,7 @@ export function MemberSignalsPanel({
         </div>
       )}
 
-      {weeklyLimitReached && (
+      {weeklyLimitReached && subscriptionsEnforced && (
         <div className="p-4 rounded-xl bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning-text)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs leading-relaxed">
             <strong>Free Trial Weekly Limit Reached:</strong> You are seeing up to {trialWeeklyLimit} signal(s) per week on Free Trial. Upgrade to Standard or Premium for unlimited real-time signals and suggested lot sizes.

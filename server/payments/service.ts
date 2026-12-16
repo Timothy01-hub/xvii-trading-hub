@@ -8,6 +8,7 @@ import {
   type PaymentMethodType,
 } from './provider.ts';
 import { enqueueNotificationsForUsers } from '../notifications/service.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface PaymentSettingsRow {
   activeProvider: 'mock' | 'aggregator';
@@ -508,6 +509,10 @@ export function runDailySubscriptionCheckJob(): {
   movedToExpired: number;
   remindersCreated: number;
 } {
+  if (!areSubscriptionsEnforced()) {
+    return { movedToGrace: 0, movedToExpired: 0, remindersCreated: 0 };
+  }
+
   const settings = getPaymentSettings();
   const now = new Date();
   const nowIso = now.toISOString();

@@ -8,6 +8,7 @@ import {
   resolveAudienceUserIds,
 } from '../notifications/service.ts';
 import { broadcastRealtimeEvent } from '../notifications/realtime.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface SignalEntitlement {
   planSlug: string | null;
@@ -27,6 +28,31 @@ export function resolveMemberSignalEntitlement(
     return {
       planSlug: 'premium',
       planName: 'Signals Desk Access',
+      isActive: true,
+      isExpiredOrBlocked: false,
+      isTrial: false,
+      featureFlags: { signals_realtime: true },
+    };
+  }
+
+  const ua = db.prepare(`SELECT account_status FROM user_accounts WHERE id = ? LIMIT 1`).get(userId) as
+    | { account_status: string }
+    | undefined;
+  if (!ua || ua.account_status !== 'active') {
+    return {
+      planSlug: null,
+      planName: 'Account Inactive',
+      isActive: false,
+      isExpiredOrBlocked: true,
+      isTrial: false,
+      featureFlags: {},
+    };
+  }
+
+  if (!areSubscriptionsEnforced()) {
+    return {
+      planSlug: 'premium',
+      planName: 'Open Access',
       isActive: true,
       isExpiredOrBlocked: false,
       isTrial: false,

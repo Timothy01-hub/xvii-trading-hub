@@ -29,6 +29,7 @@ import {
   resolveLiveStreamDescriptor,
   runChatRetentionCleanup,
 } from './service.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 
 export interface AuthedChatRequest extends Request {
   authUser?: {
@@ -2124,6 +2125,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     const visible = rows.filter((r) => {
       if (isHost) return true;
       if (!ent.isActive && !canJoinPaid) return false;
+      if (!areSubscriptionsEnforced()) return true;
       const plans = safeParseJson<string[]>(r.allowed_plan_slugs, ['free_trial', 'standard', 'premium']);
       return plans.includes(ent.planSlug);
     });
@@ -2356,7 +2358,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     if (req.authUser!.roleSlug === 'member') {
       const entJ = getEffectiveChatMemberPlan(userId);
       const plansJ = safeParseJson<string[]>(liveRow.allowed_plan_slugs, []);
-      if (!entJ.isActive || (plansJ.length > 0 && !plansJ.includes(entJ.planSlug))) {
+      if (!entJ.isActive || (areSubscriptionsEnforced() && plansJ.length > 0 && !plansJ.includes(entJ.planSlug))) {
         res.status(403).json({ error: 'Your plan does not include this live class.' });
         return;
       }

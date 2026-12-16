@@ -63,6 +63,8 @@ export function MemberLearningPanel({
   const [courses, setCourses] = useState<CatalogueCourseItem[]>([]);
   const [entitlementPlan, setEntitlementPlan] = useState<string>('Checking...');
   const [isExpiredOrBlocked, setIsExpiredOrBlocked] = useState<boolean>(false);
+  const subscriptionsEnforced = user.subscriptionsEnforced !== false;
+  const showPaywallPrompts = subscriptionsEnforced && isExpiredOrBlocked;
 
   // Filters & sorting
   const [searchQ, setSearchQ] = useState('');
@@ -450,7 +452,7 @@ export function MemberLearningPanel({
         </div>
       )}
 
-      {lockedPrompt && (
+      {showPaywallPrompts && lockedPrompt && (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 space-y-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center shrink-0">
@@ -493,7 +495,7 @@ export function MemberLearningPanel({
               <h2 className="font-display text-2xl font-bold text-[var(--text-primary)]">Courses & Lessons</h2>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
                 Active Access: <strong className="text-[var(--text-primary)]">{entitlementPlan}</strong>
-                {isExpiredOrBlocked ? ' · Trial/Subscription expired (progress preserved)' : ''}
+                {showPaywallPrompts ? ' · Trial/Subscription expired (progress preserved)' : ''}
               </p>
             </div>
             <button
@@ -511,7 +513,7 @@ export function MemberLearningPanel({
             </button>
           </div>
 
-          {isExpiredOrBlocked && (
+          {showPaywallPrompts && (
             <div className="bg-[var(--warning-bg)] border border-[var(--warning-border)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <Lock className="w-5 h-5 text-[var(--warning-text)] shrink-0 mt-0.5" />
@@ -656,7 +658,7 @@ export function MemberLearningPanel({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        {course.hasFullAccess ? (
+                        {course.hasFullAccess || !subscriptionsEnforced ? (
                           <button
                             type="button"
                             onClick={() => openCourse(course.id)}
@@ -731,7 +733,7 @@ export function MemberLearningPanel({
                   <Award className="w-4 h-4" />
                   Download Certificate (PDF)
                 </button>
-              ) : courseDetail.entitlement.isExpiredOrBlocked ? (
+              ) : subscriptionsEnforced && courseDetail.entitlement.isExpiredOrBlocked ? (
                 <button
                   type="button"
                   onClick={() => onNavigate?.('pricing')}
@@ -777,7 +779,7 @@ export function MemberLearningPanel({
                         <div className="flex items-center gap-2">
                           {lesson.isCompleted ? (
                             <CheckCircle2 className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-                          ) : lesson.hasAccess ? (
+                          ) : lesson.hasAccess || !subscriptionsEnforced ? (
                             <Play className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                           ) : (
                             <Lock className="w-4 h-4 text-[var(--warning-text)] shrink-0" />
@@ -797,7 +799,7 @@ export function MemberLearningPanel({
                         </p>
                       </div>
 
-                      {lesson.hasAccess ? (
+                      {lesson.hasAccess || !subscriptionsEnforced ? (
                         <button
                           type="button"
                           onClick={() => openLesson(lesson.id)}

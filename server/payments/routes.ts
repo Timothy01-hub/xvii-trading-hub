@@ -13,6 +13,7 @@ import {
   sanitizeText,
   validateZambianMobileMoney,
 } from '../validators.ts';
+import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 import {
   getPaymentProviderAdapter,
   isMockProviderDown,
@@ -536,6 +537,13 @@ export function createPaymentRouter(deps: PaymentRouterDeps): Router {
   });
 
   router.post('/payments/initiate', requireAuth, checkIdempotency, async (req: AuthedPaymentRequest, res: Response) => {
+    if (!areSubscriptionsEnforced()) {
+      res.status(409).json({
+        error: 'Subscriptions are currently switched off. All features are open.',
+      });
+      return;
+    }
+
     const ctx = extractClientContext(req);
     const userId = req.authUser!.id;
 

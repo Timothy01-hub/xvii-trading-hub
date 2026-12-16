@@ -36,6 +36,11 @@ import { createLessonsRouter } from './lessons/routes.ts';
 import { createSignalsRouter } from './signals/routes.ts';
 import { createChatRouter } from './chat/routes.ts';
 import { createStudyHelperRouter } from './study-helper.ts';
+import {
+  areSubscriptionsEnforced,
+  getSubscriptionSwitchState,
+  setSubscriptionsEnforced,
+} from './subscription-switch.ts';
 
 interface AuthedRequest extends Request {
   authUser?: {
@@ -149,6 +154,8 @@ function hydrateUserProfile(userId: string, sessionId?: string) {
     };
   }
 
+  const enforced = areSubscriptionsEnforced();
+
   let membership: Record<string, unknown> | null = null;
   if (membershipRow) {
     const now = Date.now();
@@ -163,13 +170,13 @@ function hydrateUserProfile(userId: string, sessionId?: string) {
       isBlockedByTrial = false;
     } else if (subRow && (subRow.status === 'expired' || subRow.status === 'cancelled')) {
       effectiveStatus = 'expired';
-      isBlockedByTrial = true;
+      isBlockedByTrial = enforced;
     } else {
-      if (effectiveStatus === 'trialing' && trialEndMs < now) {
+      if (enforced && effectiveStatus === 'trialing' && trialEndMs < now) {
         effectiveStatus = 'expired';
         db.prepare(`UPDATE memberships SET status = 'expired', updated_at = datetime('now') WHERE user_id = ?`).run(userId);
       }
-      if (effectiveStatus === 'expired' || effectiveStatus === 'suspended') {
+      if (enforced && (effectiveStatus === 'expired' || effectiveStatus === 'suspended')) {
         isBlockedByTrial = true;
       }
     }
@@ -233,6 +240,7 @@ function hydrateUserProfile(userId: string, sessionId?: string) {
     kycRejectionReason: kyc?.rejection_reason ?? null,
     membership,
     subscription,
+    subscriptionsEnforced: enforced,
     renewalRemindersCount: Number(unreadRemindersRow?.cnt || 0),
     locationStatus,
     locationReason,
@@ -2389,6 +2397,40 @@ export function createFoundationRouter(): Router {
         updatedAt: new Date().toISOString(),
       },
     });
+  });
+
+  // --------------------------------------------------------------------------
+  // SUBSCRIPTIONS ENFORCEMENT MASTER SWITCH (DEVELOPER ONLY TOGGLE, AUTH READ)
+  // --------------------------------------------------------------------------
+  router.get('/app/subscription-status', requireAuth, (req: AuthedRequest, res: Response) => {
+    const state = getSubscriptionSwitchState();
+    if (req.authUser!.roleSlug === 'developer') {
+      res.json(state);
+      return;
+    }
+    res.json({ enforced: state.enforced });
+  });
+
+  router.put('/dev/subscription-switch', requireAuth, checkIdempotency, (req: AuthedRequest, res: Response) => {
+    const ctx = extractClientContext(req);
+    if (req.authUser!.roleSlug !== 'developer') {
+      res.status(403).json({ error: 'Only the Developer can change subscription enforcement.' });
+      return;
+    }
+
+    if (typeof req.body?.enforced !== 'boolean') {
+      res.status(400).json({ error: 'Provide an explicit boolean "enforced" value.' });
+      return;
+    }
+
+    const result = setSubscriptionsEnforced({
+      enforced: req.body.enforced,
+      actorUserId: req.authUser!.id,
+      ipAddress: ctx.ip,
+      deviceFingerprint: ctx.deviceFingerprint,
+    });
+
+    res.json(result.current);
   });
 
   router.put('/profile/theme', requireAuth, async (req: AuthedRequest, res: Response) => {
