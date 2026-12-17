@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Send, Sparkles } from 'lucide-react';
+import {
+  Award,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  HelpCircle,
+  MessageSquare,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { ApiError, apiFetch } from '../lib/api';
 
 interface TutorMessage {
@@ -7,11 +18,40 @@ interface TutorMessage {
   content: string;
 }
 
+type MasteryLevel = 'getting_started' | 'practising' | 'confident' | 'mastered';
+type QuizDifficulty = 'easy' | 'medium' | 'hard';
+
+interface PracticeSummary {
+  asked: number;
+  correct: number;
+  currentStreak: number;
+  bestStreak: number;
+  mastery: MasteryLevel;
+  pending: {
+    question: string;
+    options: [string, string, string, string];
+  } | null;
+}
+
 interface TutorStatus {
   available: boolean;
   ready: boolean;
   dailyLimit: number;
   remaining: number;
+  practice?: PracticeSummary;
+}
+
+interface ActiveQuizQuestion {
+  question: string;
+  options: [string, string, string, string];
+  difficulty?: QuizDifficulty;
+}
+
+interface QuizAnswerResult {
+  correct: boolean;
+  correctIndex: number;
+  explanation: string;
+  practice: PracticeSummary;
 }
 
 interface LessonTutorCardProps {
@@ -24,6 +64,8 @@ const QUICK_PROMPTS = [
   'Test me with one question',
 ] as const;
 
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
 function friendlyTutorError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 429) {
@@ -33,39 +75,127 @@ function friendlyTutorError(err: unknown): string {
       return err.message || 'The AI tutor is resting for today and is back tomorrow.';
     }
     if (err.status === 409) {
-      return err.message || 'The AI tutor is not ready for this lesson yet.';
+      return err.message || 'No question is waiting right now. Tap Next question.';
     }
     if (err.status === 502) {
-      return err.message || 'The AI tutor could not answer right now. Please try again in a moment.';
+      return err.message || 'The AI tutor could not respond right now. Please try again in a moment.';
     }
     return err.message || 'Unable to reach the AI tutor right now.';
   }
   return err instanceof Error ? err.message : 'Unable to reach the AI tutor right now.';
 }
 
+function masteryLabel(level: MasteryLevel): string {
+  switch (level) {
+    case 'mastered':
+      return 'Mastered';
+    case 'confident':
+      return 'Confident';
+    case 'practising':
+      return 'Practising';
+    case 'getting_started':
+    default:
+      return 'Getting started';
+  }
+}
+
+function masteryBadgeClasses(level: MasteryLevel): string {
+  switch (level) {
+    case 'mastered':
+      return 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent-border)]';
+    case 'confident':
+      return 'bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent-border)]';
+    case 'practising':
+      return 'bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]';
+    case 'getting_started':
+    default:
+      return 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] border-[var(--border-subtle)]';
+  }
+}
+
+function difficultyLabel(difficulty?: QuizDifficulty): string {
+  if (difficulty === 'hard') return 'Hard';
+  if (difficulty === 'medium') return 'Medium';
+  if (difficulty === 'easy') return 'Easy';
+  return '';
+}
+
+function encouragingText(result: QuizAnswerResult): string {
+  if (!result.correct) {
+    return 'Good try — check the explanation below before moving on.';
+  }
+  if (result.practice.currentStreak >= 3) {
+    return `${result.practice.currentStreak} in a row! Keep that momentum going.`;
+  }
+  if (result.practice.currentStreak === 2) {
+    return '2 in a row — you are getting the hang of this.';
+  }
+  return 'Well done — on to the next one when you are ready.';
+}
+
+const DEFAULT_PRACTICE: PracticeSummary = {
+  asked: 0,
+  correct: 0,
+  currentStreak: 0,
+  bestStreak: 0,
+  mastery: 'getting_started',
+  pending: null,
+};
+
 export function LessonTutorCard({ lessonId }: LessonTutorCardProps) {
   const [status, setStatus] = useState<TutorStatus | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<'chat' | 'quiz'>('chat');
+
+  // Chat state
   const [msgs, setMsgs] = useState<TutorMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
 
+  // Quiz state
+  const [practice, setPractice] = useState<PracticeSummary>(DEFAULT_PRACTICE);
+  const [activeQuestion, setActiveQuestion] = useState<ActiveQuizQuestion | null>(null);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [quizResult, setQuizResult] = useState<QuizAnswerResult | null>(null);
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  const [quizError, setQuizError] = useState('');
+
   useEffect(() => {
     let active = true;
     setStatus(null);
     setExpanded(false);
+    setMode('chat');
     setMsgs([]);
     setInput('');
     setError('');
     setBusy(false);
 
+    setPractice(DEFAULT_PRACTICE);
+    setActiveQuestion(null);
+    setSelectedOption(null);
+    setQuizResult(null);
+    setGeneratingQuiz(false);
+    setSubmittingQuiz(false);
+    setQuizError('');
+
     apiFetch<TutorStatus>(`/api/lessons/${encodeURIComponent(lessonId)}/tutor/status`, {
       retries: 1,
     })
       .then((res) => {
-        if (active) setStatus(res);
+        if (!active) return;
+        setStatus(res);
+        if (res.practice) {
+          setPractice(res.practice);
+          if (res.practice.pending) {
+            setActiveQuestion({
+              question: res.practice.pending.question,
+              options: res.practice.pending.options,
+            });
+          }
+        }
       })
       .catch(() => {
         if (active) setStatus(null);
@@ -77,10 +207,10 @@ export function LessonTutorCard({ lessonId }: LessonTutorCardProps) {
   }, [lessonId]);
 
   useEffect(() => {
-    if (expanded) {
+    if (expanded && mode === 'chat') {
       endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
-  }, [msgs, busy, expanded]);
+  }, [msgs, busy, expanded, mode]);
 
   if (!status || !status.available || !status.ready) {
     return null;
@@ -118,6 +248,70 @@ export function LessonTutorCard({ lessonId }: LessonTutorCardProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void sendMessage(input);
+  };
+
+  const fetchNextQuestion = async () => {
+    if (generatingQuiz || submittingQuiz || status.remaining <= 0) return;
+    setGeneratingQuiz(true);
+    setQuizError('');
+    setSelectedOption(null);
+    setQuizResult(null);
+
+    try {
+      const res = await apiFetch<{
+        question: string;
+        options: [string, string, string, string];
+        difficulty: QuizDifficulty;
+        remaining: number;
+        practice: PracticeSummary;
+      }>(`/api/lessons/${encodeURIComponent(lessonId)}/tutor/quiz/next`, {
+        method: 'POST',
+        body: {},
+        retries: 1,
+      });
+
+      setActiveQuestion({
+        question: res.question,
+        options: res.options,
+        difficulty: res.difficulty,
+      });
+      setPractice(res.practice);
+      setStatus((prev) => (prev ? { ...prev, remaining: res.remaining } : prev));
+    } catch (err) {
+      setQuizError(friendlyTutorError(err));
+    } finally {
+      setGeneratingQuiz(false);
+    }
+  };
+
+  const submitAnswer = async (optionIndex: number) => {
+    if (!activeQuestion || quizResult || submittingQuiz || generatingQuiz) return;
+    setSubmittingQuiz(true);
+    setSelectedOption(optionIndex);
+    setQuizError('');
+
+    try {
+      const res = await apiFetch<QuizAnswerResult>(
+        `/api/lessons/${encodeURIComponent(lessonId)}/tutor/quiz/answer`,
+        {
+          method: 'POST',
+          body: { optionIndex },
+          retries: 1,
+        }
+      );
+      setQuizResult(res);
+      setPractice(res.practice);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setActiveQuestion(null);
+        setSelectedOption(null);
+      } else {
+        setSelectedOption(null);
+      }
+      setQuizError(friendlyTutorError(err));
+    } finally {
+      setSubmittingQuiz(false);
+    }
   };
 
   return (
@@ -158,86 +352,314 @@ export function LessonTutorCard({ lessonId }: LessonTutorCardProps) {
       </button>
 
       {expanded && (
-        <div className="px-5 pb-5 pt-2 border-t border-[var(--border-subtle)] space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {QUICK_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                disabled={busy || status.remaining <= 0}
-                onClick={() => void sendMessage(prompt)}
-                className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] disabled:opacity-50 min-h-[36px] transition-colors"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-
-          <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
-            {msgs.length === 0 && !busy && (
-              <p className="text-xs text-[var(--text-muted)] py-2">
-                Ask anything about this lesson, or tap a quick button above to get started.
-              </p>
-            )}
-            {msgs.map((m, i) => (
-              <div
-                key={i}
-                className={
-                  'text-sm whitespace-pre-wrap break-words rounded-xl px-3.5 py-2.5 leading-relaxed ' +
-                  (m.role === 'user'
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ml-6 sm:ml-12'
-                    : 'bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)] mr-6 sm:mr-12')
-                }
-              >
-                {m.content}
-              </div>
-            ))}
-            {busy && (
-              <div
-                aria-live="polite"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-muted)]"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '300ms' }} />
-                <span className="sr-only">AI tutor is thinking</span>
-              </div>
-            )}
-            <div ref={endRef} />
-          </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="text-xs text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg px-3 py-2"
-            >
-              {error}
-            </p>
-          )}
-
-          <form onSubmit={handleSubmit} className="flex gap-2">
-            <input
-              type="text"
-              value={input}
-              maxLength={500}
-              disabled={busy || status.remaining <= 0}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                status.remaining <= 0
-                  ? 'Daily tutor limit reached — back tomorrow'
-                  : 'Ask a question about this lesson…'
-              }
-              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-lg border border-[var(--border-subtle)] bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] min-h-[44px]"
-            />
+        <div className="px-5 pb-5 pt-3 border-t border-[var(--border-subtle)] space-y-3">
+          {/* Segmented mode switcher */}
+          <div
+            role="tablist"
+            aria-label="Tutor mode"
+            className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]"
+          >
             <button
-              type="submit"
-              disabled={busy || status.remaining <= 0 || input.trim().length < 2}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 min-h-[44px] shrink-0"
+              type="button"
+              role="tab"
+              aria-selected={mode === 'chat'}
+              onClick={() => setMode('chat')}
+              className={
+                'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold min-h-[40px] transition-colors ' +
+                (mode === 'chat'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]')
+              }
             >
-              <Send className="w-4 h-4" />
-              <span>Send</span>
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Chat</span>
             </button>
-          </form>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'quiz'}
+              onClick={() => setMode('quiz')}
+              className={
+                'inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold min-h-[40px] transition-colors ' +
+                (mode === 'quiz'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]')
+              }
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Quiz me</span>
+            </button>
+          </div>
+
+          {mode === 'chat' ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={busy || status.remaining <= 0}
+                    onClick={() => void sendMessage(prompt)}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] disabled:opacity-50 min-h-[36px] transition-colors"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+
+              <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
+                {msgs.length === 0 && !busy && (
+                  <p className="text-xs text-[var(--text-muted)] py-2">
+                    Ask anything about this lesson, or tap a quick button above to get started.
+                  </p>
+                )}
+                {msgs.map((m, i) => (
+                  <div
+                    key={i}
+                    className={
+                      'text-sm whitespace-pre-wrap break-words rounded-xl px-3.5 py-2.5 leading-relaxed ' +
+                      (m.role === 'user'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] ml-6 sm:ml-12'
+                        : 'bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)] mr-6 sm:mr-12')
+                    }
+                  >
+                    {m.content}
+                  </div>
+                ))}
+                {busy && (
+                  <div
+                    aria-live="polite"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-muted)]"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '0ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '150ms' }} />
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="sr-only">AI tutor is thinking</span>
+                  </div>
+                )}
+                <div ref={endRef} />
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-xs text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg px-3 py-2"
+                >
+                  {error}
+                </p>
+              )}
+
+              <form onSubmit={handleSubmit} className="flex gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  maxLength={500}
+                  disabled={busy || status.remaining <= 0}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={
+                    status.remaining <= 0
+                      ? 'Daily tutor limit reached — back tomorrow'
+                      : 'Ask a question about this lesson…'
+                  }
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-lg border border-[var(--border-subtle)] bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] min-h-[44px]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || status.remaining <= 0 || input.trim().length < 2}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 min-h-[44px] shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>Send</span>
+                </button>
+              </form>
+            </>
+          ) : (
+            <div className="space-y-3.5">
+              {/* Practice progress header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold ' +
+                      masteryBadgeClasses(practice.mastery)
+                    }
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                    <span>{masteryLabel(practice.mastery)}</span>
+                  </span>
+                  <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                    {practice.correct} / {practice.asked} correct
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1 font-semibold tabular-nums">
+                    <Flame className="w-3.5 h-3.5 text-amber-500" />
+                    <span>{practice.currentStreak} streak</span>
+                  </span>
+                  <span className="text-[var(--text-muted)]">·</span>
+                  <span className="text-[var(--text-muted)] tabular-nums">
+                    {status.remaining} left today
+                  </span>
+                </div>
+              </div>
+
+              {generatingQuiz ? (
+                <div
+                  aria-live="polite"
+                  className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] space-y-3 animate-pulse"
+                >
+                  <div className="h-4 w-3/4 rounded bg-[var(--border-subtle)]" />
+                  <div className="h-4 w-1/2 rounded bg-[var(--border-subtle)]" />
+                  <div className="space-y-2 pt-1">
+                    <div className="h-11 rounded-lg bg-[var(--border-subtle)]" />
+                    <div className="h-11 rounded-lg bg-[var(--border-subtle)]" />
+                    <div className="h-11 rounded-lg bg-[var(--border-subtle)]" />
+                    <div className="h-11 rounded-lg bg-[var(--border-subtle)]" />
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)]">Preparing a practice question…</p>
+                </div>
+              ) : activeQuestion ? (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] space-y-1.5">
+                    {activeQuestion.difficulty && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                        Practice question · {difficultyLabel(activeQuestion.difficulty)}
+                      </p>
+                    )}
+                    <p className="text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
+                      {activeQuestion.question}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    {activeQuestion.options.map((opt, idx) => {
+                      const isCorrectOption = quizResult?.correctIndex === idx;
+                      const isPickedOption = selectedOption === idx;
+                      const isWrongPicked = Boolean(quizResult && !quizResult.correct && isPickedOption);
+
+                      let btnStyle =
+                        'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:bg-[var(--bg-surface-muted)]';
+                      if (quizResult) {
+                        if (isCorrectOption) {
+                          btnStyle =
+                            'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]';
+                        } else if (isWrongPicked) {
+                          btnStyle =
+                            'border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]';
+                        } else {
+                          btnStyle =
+                            'border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[var(--text-muted)] opacity-75';
+                        }
+                      } else if (isPickedOption && submittingQuiz) {
+                        btnStyle =
+                          'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]';
+                      }
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={Boolean(quizResult) || submittingQuiz}
+                          onClick={() => void submitAnswer(idx)}
+                          className={
+                            'w-full px-3.5 py-3 rounded-xl border text-left text-sm flex items-start justify-between gap-3 min-h-[44px] transition-colors disabled:cursor-default ' +
+                            btnStyle
+                          }
+                        >
+                          <span className="flex items-start gap-2.5 min-w-0">
+                            <span className="font-mono text-xs font-bold shrink-0 mt-0.5">
+                              {OPTION_LETTERS[idx]}.
+                            </span>
+                            <span className="break-words leading-snug">{opt}</span>
+                          </span>
+
+                          {quizResult && isCorrectOption && (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold shrink-0 mt-0.5">
+                              <Check className="w-4 h-4" />
+                              <span>Correct!</span>
+                            </span>
+                          )}
+                          {quizResult && isWrongPicked && (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold shrink-0 mt-0.5">
+                              <X className="w-4 h-4" />
+                              <span>Not quite</span>
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {quizResult && (
+                    <div
+                      role="status"
+                      className={
+                        'p-3.5 rounded-xl border space-y-1.5 ' +
+                        (quizResult.correct
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
+                          : 'bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]')
+                      }
+                    >
+                      <div className="flex items-center gap-1.5 text-sm font-bold">
+                        {quizResult.correct ? (
+                          <Check className="w-4 h-4 shrink-0" />
+                        ) : (
+                          <X className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>{quizResult.correct ? 'Correct!' : 'Not quite'}</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-[var(--text-primary)]">
+                        {quizResult.explanation}
+                      </p>
+                      <p className="text-xs font-medium opacity-90">
+                        {encouragingText(quizResult)}
+                      </p>
+                    </div>
+                  )}
+
+                  {quizResult && (
+                    <button
+                      type="button"
+                      disabled={generatingQuiz || status.remaining <= 0}
+                      onClick={() => void fetchNextQuestion()}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 min-h-[44px]"
+                    >
+                      {status.remaining <= 0
+                        ? 'Daily tutor limit reached — back tomorrow'
+                        : 'Next question'}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] space-y-3 text-center">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Practise what you learnt in this lesson one question at a time. Practice does not affect your official lesson quiz or score.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={generatingQuiz || status.remaining <= 0}
+                    onClick={() => void fetchNextQuestion()}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 min-h-[44px]"
+                  >
+                    {status.remaining <= 0
+                      ? 'Daily tutor limit reached — back tomorrow'
+                      : practice.asked > 0
+                        ? 'Next question'
+                        : 'Start quiz'}
+                  </button>
+                </div>
+              )}
+
+              {quizError && (
+                <p
+                  role="alert"
+                  className="text-xs text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg px-3 py-2"
+                >
+                  {quizError}
+                </p>
+              )}
+            </div>
+          )}
 
           <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
             Education only, not financial advice. The AI can make mistakes: check it against your lesson.
