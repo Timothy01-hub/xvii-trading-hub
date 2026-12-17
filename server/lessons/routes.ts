@@ -1246,6 +1246,7 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
 
       const lessonIds = lessons.map((l) => String(l.id));
       const versionsByLesson = new Map<string, Array<Record<string, unknown>>>();
+      const hasAiNotesSet = new Set<string>();
       for (const lid of lessonIds) {
         const vs = db
           .prepare(`SELECT id, version_number, title, change_note, created_at FROM lesson_versions WHERE lesson_id = ? ORDER BY version_number DESC LIMIT 20`)
@@ -1260,6 +1261,15 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
             createdAt: v.created_at,
           }))
         );
+        const aiRow = db
+          .prepare(
+            `SELECT 1 as ok FROM lesson_ai_notes
+             WHERE lesson_id = ?
+               AND (TRIM(objectives) != '' OR TRIM(teaching_notes) != '' OR TRIM(key_terms) != '' OR TRIM(common_mistakes) != '')
+             LIMIT 1`
+          )
+          .get(lid) as { ok: number } | undefined;
+        if (aiRow) hasAiNotesSet.add(lid);
       }
 
       const assets = db
@@ -1329,6 +1339,7 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
                 sortOrder: Number(l.sort_order),
                 currentVersion: Number(l.current_version),
                 versions: versionsByLesson.get(String(l.id)) || [],
+                hasAiNotes: hasAiNotesSet.has(String(l.id)),
                 quiz: quizObj,
               };
             }),
@@ -2121,6 +2132,168 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
       });
 
       res.json({ ok: true, quizId: quiz.id });
+    }
+  );
+
+  // PRIVATE AI TUTOR TEACHING NOTES (Admin/Editor only; never exposed to members)
+  router.get(
+    '/lessons/:lessonId/ai-notes',
+    requireAuth,
+    requirePermission('lessons.edit'),
+    (req: AuthedLessonRequest, res: Response) => {
+      const lessonId = String(req.params.lessonId || '').trim();
+      const lesson = db
+        .prepare(`SELECT id FROM lessons WHERE id = ? AND deleted_at IS NULL LIMIT 1`)
+        .get(lessonId) as { id: string } | undefined;
+      if (!lesson) {
+        res.status(404).json({ error: 'Lesson not found.' });
+        return;
+      }
+
+      const row = db
+        .prepare(
+          `SELECT objectives, teaching_notes, key_terms, common_mistakes, updated_at
+           FROM lesson_ai_notes WHERE lesson_id = ? LIMIT 1`
+        )
+        .get(lessonId) as
+        | {
+            objectives: string;
+            teaching_notes: string;
+            key_terms: string;
+            common_mistakes: string;
+            updated_at: string;
+          }
+        | undefined;
+
+      res.json({
+        lessonId,
+        objectives: row?.objectives ?? '',
+        teachingNotes: row?.teaching_notes ?? '',
+        keyTerms: row?.key_terms ?? '',
+        commonMistakes: row?.common_mistakes ?? '',
+        updatedAt: row?.updated_at ?? null,
+      });
+    }
+  );
+
+  router.put(
+    '/lessons/:lessonId/ai-notes',
+    requireAuth,
+    requirePermission('lessons.edit'),
+    (req: AuthedLessonRequest, res: Response) => {
+      const ctx = extractClientContext(req);
+      const userId = req.authUser!.id;
+      const lessonId = String(req.params.lessonId || '').trim();
+      const lesson = db
+        .prepare(`SELECT id FROM lessons WHERE id = ? AND deleted_at IS NULL LIMIT 1`)
+        .get(lessonId) as { id: string } | undefined;
+      if (!lesson) {
+        res.status(404).json({ error: 'Lesson not found.' });
+        return;
+      }
+
+      const rawFields = {
+        objectives: req.body?.objectives,
+        teachingNotes: req.body?.teachingNotes,
+        keyTerms: req.body?.keyTerms,
+        commonMistakes: req.body?.commonMistakes,
+      };
+
+      const fieldSpecs: Array<{
+        key: keyof typeof rawFields;
+        label: string;
+        max: number;
+      }> = [
+        { key: 'objectives', label: 'Learning objectives', max: 2000 },
+        { key: 'teachingNotes', label: 'Teaching notes', max: 20000 },
+        { key: 'keyTerms', label: 'Key terms', max: 4000 },
+        { key: 'commonMistakes', label: 'Common mistakes', max: 4000 },
+      ];
+
+      const normalized: Record<keyof typeof rawFields, string> = {
+        objectives: '',
+        teachingNotes: '',
+        keyTerms: '',
+        commonMistakes: '',
+      };
+
+      for (const spec of fieldSpecs) {
+        const raw = rawFields[spec.key];
+        if (raw !== undefined && raw !== null && typeof raw !== 'string') {
+          res.status(400).json({ error: `${spec.label} must be text.` });
+          return;
+        }
+        const trimmed = typeof raw === 'string' ? raw.trim() : '';
+        if (trimmed.length > spec.max) {
+          res.status(400).json({
+            error: `${spec.label} cannot exceed ${spec.max.toLocaleString()} characters.`,
+          });
+          return;
+        }
+        normalized[spec.key] = trimmed;
+      }
+
+      const nowIso = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO lesson_ai_notes (lesson_id, objectives, teaching_notes, key_terms, common_mistakes, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(lesson_id) DO UPDATE SET
+           objectives = excluded.objectives,
+           teaching_notes = excluded.teaching_notes,
+           key_terms = excluded.key_terms,
+           common_mistakes = excluded.common_mistakes,
+           updated_by = excluded.updated_by,
+           updated_at = excluded.updated_at`
+      ).run(
+        lessonId,
+        normalized.objectives,
+        normalized.teachingNotes,
+        normalized.keyTerms,
+        normalized.commonMistakes,
+        userId,
+        nowIso
+      );
+
+      const fieldSizes = {
+        objectivesChars: normalized.objectives.length,
+        teachingNotesChars: normalized.teachingNotes.length,
+        keyTermsChars: normalized.keyTerms.length,
+        commonMistakesChars: normalized.commonMistakes.length,
+      };
+
+      writeLessonAuditLog({
+        actorUserId: userId,
+        action: 'lesson_ai_notes_updated',
+        newState: { lessonId, ...fieldSizes },
+        reason: `Updated private AI tutor notes for lesson ${lessonId}`,
+        ipAddress: ctx.ip,
+      });
+
+      logActivity(
+        userId,
+        'lesson_ai_notes_updated',
+        'lessons',
+        { lessonId, ...fieldSizes },
+        ctx.ip,
+        ctx.deviceFingerprint
+      );
+
+      const hasAiNotes =
+        normalized.objectives.length > 0 ||
+        normalized.teachingNotes.length > 0 ||
+        normalized.keyTerms.length > 0 ||
+        normalized.commonMistakes.length > 0;
+
+      res.json({
+        ok: true,
+        lessonId,
+        objectives: normalized.objectives,
+        teachingNotes: normalized.teachingNotes,
+        keyTerms: normalized.keyTerms,
+        commonMistakes: normalized.commonMistakes,
+        updatedAt: nowIso,
+        hasAiNotes,
+      });
     }
   );
 

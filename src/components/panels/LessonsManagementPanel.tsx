@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArchiveRestore,
@@ -7,14 +7,18 @@ import {
   ArrowUp,
   BarChart3,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Eye,
   Flag,
   GripVertical,
   History,
   Layers,
+  Lock,
   Plus,
   Save,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -119,6 +123,20 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
   const [qMaxAttempts, setQMaxAttempts] = useState<string>('');
   const [qQuestions, setQQuestions] = useState<AdminLessonQuizQuestion[]>([]);
 
+  // Private AI Tutor notes editor (lessons.edit only; never shown to members)
+  const [aiNotesOpen, setAiNotesOpen] = useState(false);
+  const [aiNotesLoading, setAiNotesLoading] = useState(false);
+  const [aiNotesSaving, setAiNotesSaving] = useState(false);
+  const [aiObjectives, setAiObjectives] = useState('');
+  const [aiTeachingNotes, setAiTeachingNotes] = useState('');
+  const [aiKeyTerms, setAiKeyTerms] = useState('');
+  const [aiCommonMistakes, setAiCommonMistakes] = useState('');
+  const [aiNotesUpdatedAt, setAiNotesUpdatedAt] = useState<string | null>(null);
+  const [aiNotesSuccess, setAiNotesSuccess] = useState<string | null>(null);
+  const [aiNotesError, setAiNotesError] = useState<string | null>(null);
+  const [aiNotesByLesson, setAiNotesByLesson] = useState<Record<string, boolean>>({});
+  const activeLessonIdRef = useRef<string | null>(null);
+
   // Media upload & preview state
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [previewMemberOpen, setPreviewMemberOpen] = useState(false);
@@ -168,6 +186,16 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
     try {
       const detail = await apiFetch<AdminCourseDetailResponse>(`/api/lessons/admin/courses/${encodeURIComponent(courseId)}`);
       setCourseDetail(detail);
+      const nextNotesMap: Record<string, boolean> = {};
+      for (const m of detail.modules) {
+        for (const l of m.lessons) {
+          const withFlag = l as AdminLessonRecord & { hasAiNotes?: boolean };
+          if (typeof withFlag.hasAiNotes === 'boolean') {
+            nextNotesMap[l.id] = withFlag.hasAiNotes;
+          }
+        }
+      }
+      setAiNotesByLesson(nextNotesMap);
       setCTitle(detail.course.title);
       setCDesc(detail.course.description);
       setCCatId(detail.course.categoryId);
@@ -185,7 +213,88 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
     }
   }, []);
 
+  const loadLessonAiNotes = useCallback(
+    async (lessonId: string) => {
+      if (!canEdit) return;
+      setAiNotesLoading(true);
+      setAiNotesError(null);
+      setAiNotesSuccess(null);
+      try {
+        const res = await apiFetch<{
+          lessonId: string;
+          objectives: string;
+          teachingNotes: string;
+          keyTerms: string;
+          commonMistakes: string;
+          updatedAt: string | null;
+        }>(`/api/lessons/${encodeURIComponent(lessonId)}/ai-notes`);
+        if (activeLessonIdRef.current !== lessonId) return;
+        setAiObjectives(res.objectives || '');
+        setAiTeachingNotes(res.teachingNotes || '');
+        setAiKeyTerms(res.keyTerms || '');
+        setAiCommonMistakes(res.commonMistakes || '');
+        setAiNotesUpdatedAt(res.updatedAt || null);
+        const hasAny =
+          Boolean(res.objectives?.trim()) ||
+          Boolean(res.teachingNotes?.trim()) ||
+          Boolean(res.keyTerms?.trim()) ||
+          Boolean(res.commonMistakes?.trim());
+        setAiNotesByLesson((prev) => ({ ...prev, [lessonId]: hasAny }));
+      } catch (err) {
+        if (activeLessonIdRef.current !== lessonId) return;
+        setAiNotesError(err instanceof Error ? err.message : 'Unable to load AI tutor notes.');
+      } finally {
+        if (activeLessonIdRef.current === lessonId) {
+          setAiNotesLoading(false);
+        }
+      }
+    },
+    [canEdit]
+  );
+
+  const handleSaveAiNotes = async () => {
+    if (!editingLesson || !canEdit) return;
+    const targetLessonId = editingLesson.id;
+    setAiNotesSaving(true);
+    setAiNotesError(null);
+    setAiNotesSuccess(null);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        lessonId: string;
+        objectives: string;
+        teachingNotes: string;
+        keyTerms: string;
+        commonMistakes: string;
+        updatedAt: string | null;
+        hasAiNotes: boolean;
+      }>(`/api/lessons/${encodeURIComponent(targetLessonId)}/ai-notes`, {
+        method: 'PUT',
+        body: {
+          objectives: aiObjectives,
+          teachingNotes: aiTeachingNotes,
+          keyTerms: aiKeyTerms,
+          commonMistakes: aiCommonMistakes,
+        },
+      });
+      setAiNotesByLesson((prev) => ({ ...prev, [targetLessonId]: Boolean(res.hasAiNotes) }));
+      if (activeLessonIdRef.current !== targetLessonId) return;
+      setAiObjectives(res.objectives);
+      setAiTeachingNotes(res.teachingNotes);
+      setAiKeyTerms(res.keyTerms);
+      setAiCommonMistakes(res.commonMistakes);
+      setAiNotesUpdatedAt(res.updatedAt);
+      setAiNotesSuccess('Private AI Tutor notes saved.');
+    } catch (err) {
+      if (activeLessonIdRef.current !== targetLessonId) return;
+      setAiNotesError(err instanceof Error ? err.message : 'Unable to save AI tutor notes.');
+    } finally {
+      setAiNotesSaving(false);
+    }
+  };
+
   const openLessonEditor = (lesson: AdminLessonRecord) => {
+    activeLessonIdRef.current = lesson.id;
     setEditingLesson(lesson);
     const draftRaw = localStorage.getItem(`xvii_cms_lesson_draft_${lesson.id}`);
     if (draftRaw) {
@@ -233,6 +342,18 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
       setQPassMark(70);
       setQMaxAttempts('');
       setQQuestions([]);
+    }
+
+    setAiNotesOpen(false);
+    setAiObjectives('');
+    setAiTeachingNotes('');
+    setAiKeyTerms('');
+    setAiCommonMistakes('');
+    setAiNotesUpdatedAt(null);
+    setAiNotesSuccess(null);
+    setAiNotesError(null);
+    if (canEdit) {
+      void loadLessonAiNotes(lesson.id);
     }
   };
 
@@ -1165,6 +1286,12 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                           <p className="text-[11px] font-mono text-[var(--text-muted)]">
                             {lesson.status} · v{lesson.currentVersion}
                             {lesson.isFreePreview ? ' · Free Preview' : ''}
+                            {canEdit &&
+                            (aiNotesByLesson[lesson.id] ?? (lesson as AdminLessonRecord & { hasAiNotes?: boolean }).hasAiNotes) ? (
+                              <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-text)] font-sans font-semibold">
+                                Has AI notes
+                              </span>
+                            ) : null}
                           </p>
                         </button>
 
@@ -1638,6 +1765,190 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                       </div>
                     </div>
                   </div>
+
+                  {/* PRIVATE AI TUTOR NOTES (VISIBLE ONLY TO EDITORS) */}
+                  {canEdit && (
+                    <div className="border-t border-[var(--border-subtle)] pt-4">
+                      <div className="border border-[var(--border-subtle)] rounded-xl overflow-hidden bg-[var(--bg-surface-muted)]">
+                        <button
+                          type="button"
+                          onClick={() => setAiNotesOpen((prev) => !prev)}
+                          aria-expanded={aiNotesOpen}
+                          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-surface)] transition-colors"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Lock className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
+                            <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              AI Tutor notes (private, never shown to members)
+                            </span>
+                            {aiNotesByLesson[editingLesson.id] && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] shrink-0">
+                                Has AI notes
+                              </span>
+                            )}
+                          </div>
+                          {aiNotesOpen ? (
+                            <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          )}
+                        </button>
+
+                        {aiNotesOpen && (
+                          <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-4">
+                            <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                              Approved guidance for the future lesson AI tutor. Stored privately and never sent to member views.
+                            </p>
+
+                            {aiNotesLoading ? (
+                              <p className="text-xs text-[var(--text-muted)]">Loading private AI notes...</p>
+                            ) : (
+                              <>
+                                {aiNotesError && (
+                                  <div className="p-3 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-xs">
+                                    {aiNotesError}
+                                  </div>
+                                )}
+                                {aiNotesSuccess && (
+                                  <div className="p-3 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] text-xs">
+                                    {aiNotesSuccess}
+                                  </div>
+                                )}
+
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <label htmlFor="ai-notes-objectives" className="font-medium text-[var(--text-primary)]">
+                                      Learning objectives
+                                    </label>
+                                    <span
+                                      className={`font-mono text-[11px] ${
+                                        aiObjectives.length > 2000 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]'
+                                      }`}
+                                    >
+                                      {aiObjectives.length} / 2,000
+                                    </span>
+                                  </div>
+                                  <textarea
+                                    id="ai-notes-objectives"
+                                    rows={3}
+                                    maxLength={2000}
+                                    value={aiObjectives}
+                                    onChange={(e) => {
+                                      setAiObjectives(e.target.value);
+                                      setAiNotesSuccess(null);
+                                    }}
+                                    placeholder="What the member should understand by the end of this lesson..."
+                                    className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <label htmlFor="ai-notes-teaching" className="font-medium text-[var(--text-primary)]">
+                                      Teaching notes
+                                    </label>
+                                    <span
+                                      className={`font-mono text-[11px] ${
+                                        aiTeachingNotes.length > 20000 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]'
+                                      }`}
+                                    >
+                                      {aiTeachingNotes.length.toLocaleString()} / 20,000
+                                    </span>
+                                  </div>
+                                  <textarea
+                                    id="ai-notes-teaching"
+                                    rows={6}
+                                    maxLength={20000}
+                                    value={aiTeachingNotes}
+                                    onChange={(e) => {
+                                      setAiTeachingNotes(e.target.value);
+                                      setAiNotesSuccess(null);
+                                    }}
+                                    placeholder="Approved explanations, walkthrough steps, and teaching boundaries..."
+                                    className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                  />
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between text-xs">
+                                      <label htmlFor="ai-notes-terms" className="font-medium text-[var(--text-primary)]">
+                                        Key terms
+                                      </label>
+                                      <span
+                                        className={`font-mono text-[11px] ${
+                                          aiKeyTerms.length > 4000 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]'
+                                        }`}
+                                      >
+                                        {aiKeyTerms.length.toLocaleString()} / 4,000
+                                      </span>
+                                    </div>
+                                    <textarea
+                                      id="ai-notes-terms"
+                                      rows={4}
+                                      maxLength={4000}
+                                      value={aiKeyTerms}
+                                      onChange={(e) => {
+                                        setAiKeyTerms(e.target.value);
+                                        setAiNotesSuccess(null);
+                                      }}
+                                      placeholder="Definitions and vocabulary the tutor should use..."
+                                      className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                    />
+                                  </div>
+
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between text-xs">
+                                      <label htmlFor="ai-notes-mistakes" className="font-medium text-[var(--text-primary)]">
+                                        Common mistakes
+                                      </label>
+                                      <span
+                                        className={`font-mono text-[11px] ${
+                                          aiCommonMistakes.length > 4000 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]'
+                                        }`}
+                                      >
+                                        {aiCommonMistakes.length.toLocaleString()} / 4,000
+                                      </span>
+                                    </div>
+                                    <textarea
+                                      id="ai-notes-mistakes"
+                                      rows={4}
+                                      maxLength={4000}
+                                      value={aiCommonMistakes}
+                                      onChange={(e) => {
+                                        setAiCommonMistakes(e.target.value);
+                                        setAiNotesSuccess(null);
+                                      }}
+                                      placeholder="Frequent misunderstandings and how to correct them..."
+                                      className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                                    {aiNotesUpdatedAt
+                                      ? `Last saved: ${new Date(aiNotesUpdatedAt).toLocaleString()}`
+                                      : 'Not saved yet'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={aiNotesSaving || aiNotesLoading}
+                                    onClick={handleSaveAiNotes}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 min-h-[40px]"
+                                  >
+                                    <Save className="w-3.5 h-3.5" />
+                                    {aiNotesSaving ? 'Saving AI Notes...' : 'Save AI Notes'}
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -679,6 +679,16 @@ export function initDatabase(): void {
       UNIQUE (user_id, lesson_id)
     );
 
+    CREATE TABLE IF NOT EXISTS lesson_ai_notes (
+      lesson_id TEXT PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE,
+      objectives TEXT NOT NULL DEFAULT '',
+      teaching_notes TEXT NOT NULL DEFAULT '',
+      key_terms TEXT NOT NULL DEFAULT '',
+      common_mistakes TEXT NOT NULL DEFAULT '',
+      updated_by TEXT REFERENCES user_accounts(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE TABLE IF NOT EXISTS course_certificates (
       id TEXT PRIMARY KEY,
       certificate_number TEXT NOT NULL UNIQUE,
