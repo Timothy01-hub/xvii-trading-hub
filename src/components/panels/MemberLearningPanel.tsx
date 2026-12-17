@@ -24,6 +24,7 @@ import { apiFetch } from '../../lib/api';
 import { StudyHelperPanel } from './StudyHelperPanel';
 import { RichTextBlocks } from '../RichTextBlocks';
 import { CertificatePrintModal } from '../CertificatePrintModal';
+import { LessonTutorCard } from '../LessonTutorCard';
 import type {
   CatalogueCourseItem,
   CourseCertificateRecord,
@@ -1112,6 +1113,9 @@ export function MemberLearningPanel({
               return null;
             })}
           </div>
+
+          {/* ASK YOUR AI TUTOR (Per-lesson Workers AI tutor, grounded in lesson blocks + private notes) */}
+          <LessonTutorCard lessonId={playerData.lesson.id} />
 
           {/* LESSON QUIZ (Multiple choice, True/False, Multiple answer + Explanations + History) */}
           {playerData.quiz && (

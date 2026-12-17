@@ -200,6 +200,108 @@ export function checkLessonAccess(params: {
   return { allowed: true, lockReason: null };
 }
 
+export interface LessonTutorBlock {
+  id?: string;
+  type: 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz' | string;
+  title?: string;
+  body?: string;
+}
+
+export interface LessonTutorSource {
+  lessonId: string;
+  courseId: string;
+  lessonTitle: string;
+  moduleTitle: string;
+  courseTitle: string;
+  courseLevel: string;
+  blocks: LessonTutorBlock[];
+  allowed: boolean;
+  lockReason: string | null;
+}
+
+/**
+ * Loads a lesson and runs the exact same access check as GET /lessons/play/:id
+ * without modifying the existing player route.
+ */
+export function loadLessonForTutorAccessCheck(params: {
+  lessonId: string;
+  userId: string;
+  roleSlug: string;
+  permissions: string[];
+}): LessonTutorSource | null {
+  const lesson = db
+    .prepare(
+      `SELECT l.id, l.course_id, l.title, l.blocks, l.is_free_preview, l.status, l.deleted_at,
+              m.title as module_title, m.deleted_at as mod_deleted,
+              c.title as course_title, c.level as course_level, c.status as course_status,
+              c.allowed_plan_slugs, c.deleted_at as course_deleted
+       FROM lessons l
+       JOIN course_modules m ON m.id = l.module_id
+       JOIN courses c ON c.id = l.course_id
+       WHERE l.id = ? LIMIT 1`
+    )
+    .get(params.lessonId) as Record<string, unknown> | undefined;
+
+  if (!lesson || lesson.deleted_at || lesson.mod_deleted || lesson.course_deleted) {
+    return null;
+  }
+
+  const orderedLessons = db
+    .prepare(
+      `SELECT l.id
+       FROM lessons l
+       JOIN course_modules m ON m.id = l.module_id
+       WHERE l.course_id = ? AND l.deleted_at IS NULL AND m.deleted_at IS NULL
+         AND l.status = 'published'
+       ORDER BY m.sort_order ASC, l.sort_order ASC`
+    )
+    .all(String(lesson.course_id)) as Array<{ id: string }>;
+
+  const isFirstLesson = orderedLessons.findIndex((ol) => ol.id === params.lessonId) === 0;
+  let allowedPlans = ['standard', 'premium'];
+  try {
+    if (typeof lesson.allowed_plan_slugs === 'string') {
+      allowedPlans = JSON.parse(lesson.allowed_plan_slugs) as string[];
+    }
+  } catch {
+    allowedPlans = ['standard', 'premium'];
+  }
+
+  const access = checkLessonAccess({
+    userId: params.userId,
+    roleSlug: params.roleSlug,
+    permissions: params.permissions,
+    courseAllowedPlanSlugs: allowedPlans,
+    lessonIsFreePreview: Boolean(lesson.is_free_preview),
+    isFirstLessonOfCourse: isFirstLesson,
+    courseStatus: String(lesson.course_status),
+    lessonStatus: String(lesson.status),
+    isDeleted: false,
+  });
+
+  let blocks: LessonTutorBlock[] = [];
+  try {
+    if (typeof lesson.blocks === 'string') {
+      const parsed = JSON.parse(lesson.blocks);
+      if (Array.isArray(parsed)) blocks = parsed as LessonTutorBlock[];
+    }
+  } catch {
+    blocks = [];
+  }
+
+  return {
+    lessonId: String(lesson.id),
+    courseId: String(lesson.course_id),
+    lessonTitle: String(lesson.title || ''),
+    moduleTitle: String(lesson.module_title || ''),
+    courseTitle: String(lesson.course_title || ''),
+    courseLevel: String(lesson.course_level || 'Beginner'),
+    blocks,
+    allowed: access.allowed,
+    lockReason: access.lockReason,
+  };
+}
+
 /**
  * Promote any scheduled courses whose scheduled_at timestamp has passed.
  */

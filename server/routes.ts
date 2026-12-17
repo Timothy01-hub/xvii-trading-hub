@@ -36,6 +36,7 @@ import { createLessonsRouter } from './lessons/routes.ts';
 import { createSignalsRouter } from './signals/routes.ts';
 import { createChatRouter } from './chat/routes.ts';
 import { createStudyHelperRouter } from './study-helper.ts';
+import { createLessonTutorRouter } from './lesson-tutor.ts';
 import {
   areSubscriptionsEnforced,
   getSubscriptionSwitchState,
@@ -2547,7 +2548,8 @@ export function createFoundationRouter(): Router {
     })
   );
 
-  // AI Study Helper (Workers AI)
+  // AI Study Helper & Per-Lesson AI Tutor (Workers AI)
   router.use(createStudyHelperRouter(requireAuth as any));
+  router.use(createLessonTutorRouter(requireAuth as any));
   return router;
 }
