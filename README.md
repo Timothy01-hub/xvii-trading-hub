@@ -314,3 +314,14 @@ Replace only `<NEW_HASH>` in each command (without the `<` `>`) and leave everyt
 **Step 3 - Run the build again.** In the Worker, open **Deployments** (build history), select the ellipses (**...**) next to the failed build and choose **Retry build** (or use **Retry build** on the Build Details page). You can also push a new commit to `main`.
 
 > **Warning:** Only update the fingerprint if **you or Gemini changed `scripts/prebuild-guard.mjs` on purpose**. If the file changed and nobody knows why, do not update it; ask first, because the change may have weakened or removed the safety check.
+
+---
+
+## Developer & Copyright
+
+- **Developer:** Timothy Chipego Muzumbwe
+- **Copyright Owner:** Timothy Chipego Muzumbwe
+
+Copyright © 2025–2026 Timothy Chipego Muzumbwe. All Rights Reserved.
+
+This software is proprietary. See [LICENSE](LICENSE) for the full licence terms.
