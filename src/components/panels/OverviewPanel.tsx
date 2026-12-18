@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Shield, Users, FileCheck2, AlertTriangle, Lock, Unlock } from 'lucide-react';
 import { apiFetch, createIdempotencyKey } from '../../lib/api';
 import type { UserProfile } from '../../types/foundation';
+import { CourseImportPanel } from './CourseImportPanel';
 
 interface OverviewPanelProps {
   currentUser: UserProfile;
@@ -224,6 +225,8 @@ export function OverviewPanel({ currentUser, onNavigate }: OverviewPanelProps) {
           )}
         </section>
       )}
+
+      {isDev && <CourseImportPanel onNavigate={onNavigate} />}
 
       <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 space-y-3">
         <h3 className="text-base font-semibold text-[var(--text-primary)]">Your Effective Permissions</h3>

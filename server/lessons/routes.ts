@@ -32,6 +32,14 @@ import {
   type CandleChartSpec,
   validateLessonBlocksForSave,
 } from './candle-chart.ts';
+import {
+  applyCourseImport,
+  buildPlan,
+  type ImportMode,
+  loadExistingImportState,
+  MAX_PACKAGE_BYTES,
+  validatePackage,
+} from './import.ts';
 
 export interface AuthedLessonRequest extends Request {
   authUser?: {
@@ -87,6 +95,34 @@ function safeJsonParse<T>(raw: unknown, fallback: T): T {
 export function createLessonsRouter(deps: LessonRouterDeps): Router {
   const router = express.Router();
   const { requireAuth, requirePermission, requireAnyPermission, checkIdempotency } = deps;
+  const lastImportApplyByUser = new Map<string, number>();
+
+  const requireDeveloperOnly: RequestHandler = (req: AuthedLessonRequest, res: Response, next) => {
+    if (req.authUser?.roleSlug !== 'developer') {
+      res.status(403).json({ error: 'Only the Developer can import course packages.' });
+      return;
+    }
+    next();
+  };
+
+  const enforceImportSizeLimit: RequestHandler = (req: Request, res: Response, next) => {
+    const contentLength = Number(req.header('content-length') || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_PACKAGE_BYTES) {
+      res.status(413).json({ error: 'Course package exceeds maximum size of 2 MB.' });
+      return;
+    }
+    try {
+      const bodyStr = req.body === undefined ? '' : typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+      if (Buffer.byteLength(bodyStr, 'utf8') > MAX_PACKAGE_BYTES) {
+        res.status(413).json({ error: 'Course package exceeds maximum size of 2 MB.' });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: 'Invalid course package JSON payload.' });
+      return;
+    }
+    next();
+  };
 
   // --------------------------------------------------------------------------
   // CATEGORIES (Read authenticated; Create/Edit with lessons.create/edit)
@@ -2478,6 +2514,199 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
       });
 
       res.json({ ok: true });
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // DEVELOPER-ONLY COURSE PACKAGE IMPORTER (PREVIEW DRY-RUN & TRANSACTIONAL APPLY)
+  // --------------------------------------------------------------------------
+  router.post(
+    '/lessons/admin/import/preview',
+    requireAuth,
+    requireDeveloperOnly,
+    enforceImportSizeLimit,
+    (req: AuthedLessonRequest, res: Response) => {
+      const rawMode = req.body?.mode ?? req.query?.mode;
+      if (
+        rawMode !== undefined &&
+        rawMode !== null &&
+        rawMode !== '' &&
+        rawMode !== 'create_only' &&
+        rawMode !== 'update_drafts'
+      ) {
+        res.status(400).json({ error: 'Import mode must be "create_only" or "update_drafts".' });
+        return;
+      }
+      const mode: ImportMode = rawMode === 'update_drafts' ? 'update_drafts' : 'create_only';
+      const rawPackage =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) && 'package' in req.body
+          ? req.body.package
+          : req.body;
+
+      const emptySummary = {
+        modules: 0,
+        lessons: 0,
+        charts: 0,
+        callouts: 0,
+        richTextBlocks: 0,
+        aiNotes: 0,
+        newItems: 0,
+        skipped: 0,
+        updatedDrafts: 0,
+      };
+
+      const validated = validatePackage(rawPackage);
+      if (validated.ok === false) {
+        res.json({
+          ok: false,
+          errors: validated.errors,
+          warnings: [],
+          summary: emptySummary,
+          lessons: [],
+          categories: [],
+        });
+        return;
+      }
+
+      const existingState = loadExistingImportState(db, validated.package.course.key);
+      const plan = buildPlan(validated.package, existingState, mode);
+
+      res.json({
+        ok: plan.ok,
+        errors: plan.errors,
+        warnings: plan.warnings,
+        summary: plan.summary,
+        lessons: plan.lessons.map((l) => ({
+          moduleTitle: l.moduleTitle,
+          title: l.title,
+          action: l.action,
+          ...(l.message ? { message: l.message } : {}),
+        })),
+        categories: !plan.categoryId ? plan.categories : [],
+      });
+    }
+  );
+
+  router.post(
+    '/lessons/admin/import/apply',
+    requireAuth,
+    requireDeveloperOnly,
+    enforceImportSizeLimit,
+    checkIdempotency,
+    (req: AuthedLessonRequest, res: Response) => {
+      const ctx = extractClientContext(req);
+      const userId = req.authUser!.id;
+
+      const rawMode = req.body?.mode ?? req.query?.mode;
+      if (
+        rawMode !== undefined &&
+        rawMode !== null &&
+        rawMode !== '' &&
+        rawMode !== 'create_only' &&
+        rawMode !== 'update_drafts'
+      ) {
+        res.status(400).json({ error: 'Import mode must be "create_only" or "update_drafts".' });
+        return;
+      }
+      const mode: ImportMode = rawMode === 'update_drafts' ? 'update_drafts' : 'create_only';
+      const rawPackage =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) && 'package' in req.body
+          ? req.body.package
+          : req.body;
+
+      const nowMs = Date.now();
+      const lastAt = lastImportApplyByUser.get(userId) || 0;
+      const waitMs = 10_000 - (nowMs - lastAt);
+      if (waitMs > 0) {
+        const waitSec = Math.max(1, Math.ceil(waitMs / 1000));
+        res.status(429).json({
+          error: `Please wait ${waitSec}s before running another course import.`,
+          retryAfterSeconds: waitSec,
+        });
+        return;
+      }
+
+      try {
+        const result = applyCourseImport({
+          db,
+          rawPackage,
+          mode,
+          actorUserId: userId,
+          uidFn: uid,
+        });
+
+        if (!result.ok) {
+          res.status(400).json({
+            ok: false,
+            error: result.errors[0] || 'Course package validation failed.',
+            errors: result.errors,
+            categories: result.categories || [],
+          });
+          return;
+        }
+
+        lastImportApplyByUser.set(userId, Date.now());
+
+        const s = result.summary!;
+        writeLessonAuditLog({
+          actorUserId: userId,
+          action: 'course_imported',
+          newState: {
+            courseId: result.courseId,
+            courseAction: result.courseAction,
+            mode,
+            modules: s.modules,
+            lessons: s.lessons,
+            charts: s.charts,
+            callouts: s.callouts,
+            richTextBlocks: s.richTextBlocks,
+            aiNotes: s.aiNotes,
+            newItems: s.newItems,
+            skipped: s.skipped,
+            updatedDrafts: s.updatedDrafts,
+          },
+          reason: `Course package import (${mode}): ${s.newItems} new, ${s.updatedDrafts} draft updates, ${s.skipped} skipped`,
+          ipAddress: ctx.ip,
+        });
+
+        logActivity(
+          userId,
+          'course_imported',
+          'lessons',
+          {
+            courseId: result.courseId,
+            mode,
+            newItems: s.newItems,
+            updatedDrafts: s.updatedDrafts,
+            skipped: s.skipped,
+          },
+          ctx.ip,
+          ctx.deviceFingerprint
+        );
+
+        res.json({
+          ok: true,
+          courseId: result.courseId,
+          courseAction: result.courseAction,
+          summary: result.summary,
+          lessons: (result.lessons || []).map((l) => ({
+            moduleTitle: l.moduleTitle,
+            title: l.title,
+            action: l.action,
+            ...(l.message ? { message: l.message } : {}),
+          })),
+        });
+      } catch (err) {
+        logErrorToDb(
+          'lessons.import',
+          'error',
+          err instanceof Error ? err.message : 'Course package import failed',
+          err instanceof Error ? err.stack || null : null,
+          { mode },
+          userId
+        );
+        res.status(500).json({ error: 'Course import could not be completed. No changes were saved.' });
+      }
     }
   );
 
