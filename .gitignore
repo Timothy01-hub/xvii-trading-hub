@@ -12,3 +12,4 @@ build/
 coverage/
 dist/
 node_modules/
+public/assets/aistudio/*.json
