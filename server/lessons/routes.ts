@@ -5,6 +5,7 @@ import express from 'express';
 import { db, LESSONS_MEDIA_ROOT, uid } from '../db.ts';
 import {
   extractClientContext,
+  getUserRoleAndPermissions,
   logActivity,
   logErrorToDb,
 } from '../security.ts';
@@ -19,6 +20,7 @@ import {
 } from './videoProvider.ts';
 import {
   checkLessonAccess,
+  checkLessonAccessByLessonId,
   computeLearningStreakDays,
   maybeIssueCourseCertificate,
   publishDueScheduledCourses,
@@ -423,7 +425,9 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
                 (allowedPlans.includes(ent.planSlug) ||
                   (ent.featureFlags.lessons_full === true && allowedPlans.includes('standard'))))));
 
-        const hasAnyPreview = !ent.isExpiredOrBlocked && (freePreviewCount > 0 || (ent.planSlug === 'free_trial' && totalLessons > 0));
+        const hasAnyPreview =
+          !ent.accountInactive &&
+          (freePreviewCount > 0 || (!ent.isExpiredOrBlocked && ent.planSlug === 'free_trial' && totalLessons > 0));
         const isFreeTierCourse = allowedPlans.includes('free_trial');
 
         return {
@@ -859,6 +863,52 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
       return;
     }
 
+    const { roleSlug, permissions } = getUserRoleAndPermissions(parsed.userId);
+    const ent = resolveUserLearningEntitlement(parsed.userId, roleSlug, permissions);
+    if (ent.accountInactive) {
+      res.status(403).json({ error: 'Account inactive or suspended. Access denied.' });
+      return;
+    }
+
+    if (asset.lesson_id) {
+      const access = checkLessonAccessByLessonId({
+        lessonId: asset.lesson_id,
+        userId: parsed.userId,
+        roleSlug,
+        permissions,
+      });
+      if (!access.found) {
+        res.status(404).json({ error: 'Lesson not found.' });
+        return;
+      }
+      if (!access.allowed) {
+        res.status(403).json({ error: access.lockReason || 'Upgrade your membership plan to unlock this media.' });
+        return;
+      }
+    } else if (asset.course_id) {
+      const candidateLessons = db
+        .prepare(`SELECT id, blocks FROM lessons WHERE course_id = ? AND deleted_at IS NULL AND blocks LIKE ?`)
+        .all(asset.course_id, `%${asset.id}%`) as Array<{ id: string; blocks: string }>;
+      const matching = candidateLessons.filter((l) =>
+        safeJsonParse<Array<{ assetId?: string }>>(l.blocks, []).some((b) => b?.assetId === asset.id)
+      );
+      if (matching.length > 0) {
+        const anyAllowed = matching.some((l) => {
+          const chk = checkLessonAccessByLessonId({
+            lessonId: l.id,
+            userId: parsed.userId,
+            roleSlug,
+            permissions,
+          });
+          return chk.found && chk.allowed;
+        });
+        if (!anyAllowed) {
+          res.status(403).json({ error: 'Your trial or subscription has expired. Renew a plan to unlock this media.' });
+          return;
+        }
+      }
+    }
+
     const fullPath = path.resolve(LESSONS_MEDIA_ROOT, asset.storage_key);
     if (!fullPath.startsWith(LESSONS_MEDIA_ROOT + path.sep) || !fs.existsSync(fullPath)) {
       logErrorToDb(
@@ -910,13 +960,24 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
     const lessonId = String(req.params.id);
 
     try {
-      const lesson = db.prepare(`SELECT id, course_id FROM lessons WHERE id = ? AND deleted_at IS NULL LIMIT 1`).get(lessonId) as
-        | { id: string; course_id: string }
-        | undefined;
-      if (!lesson) {
+      const access = checkLessonAccessByLessonId({
+        lessonId,
+        userId,
+        roleSlug: req.authUser!.roleSlug,
+        permissions: req.authUser!.permissions,
+      });
+      if (!access.found) {
         res.status(404).json({ error: 'Lesson not found.' });
         return;
       }
+      if (!access.allowed) {
+        res.status(403).json({
+          locked: true,
+          error: access.lockReason || 'Upgrade your membership plan to unlock this lesson.',
+        });
+        return;
+      }
+      const lesson = { id: lessonId, course_id: access.courseId };
 
       const markCompleted = req.body?.isCompleted;
       const positionSeconds = Number.isFinite(Number(req.body?.lastPositionSeconds))
@@ -978,6 +1039,24 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
   router.post('/lessons/:id/bookmark', requireAuth, (req: AuthedLessonRequest, res: Response) => {
     const userId = req.authUser!.id;
     const lessonId = String(req.params.id);
+    const access = checkLessonAccessByLessonId({
+      lessonId,
+      userId,
+      roleSlug: req.authUser!.roleSlug,
+      permissions: req.authUser!.permissions,
+    });
+    if (!access.found) {
+      res.status(404).json({ error: 'Lesson not found.' });
+      return;
+    }
+    if (!access.allowed) {
+      res.status(403).json({
+        locked: true,
+        error: access.lockReason || 'Upgrade your membership plan to unlock this lesson.',
+      });
+      return;
+    }
+
     const existing = db
       .prepare(`SELECT id FROM lesson_bookmarks WHERE user_id = ? AND lesson_id = ? LIMIT 1`)
       .get(userId, lessonId) as { id: string } | undefined;
@@ -995,6 +1074,24 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
   router.put('/lessons/:id/note', requireAuth, (req: AuthedLessonRequest, res: Response) => {
     const userId = req.authUser!.id;
     const lessonId = String(req.params.id);
+    const access = checkLessonAccessByLessonId({
+      lessonId,
+      userId,
+      roleSlug: req.authUser!.roleSlug,
+      permissions: req.authUser!.permissions,
+    });
+    if (!access.found) {
+      res.status(404).json({ error: 'Lesson not found.' });
+      return;
+    }
+    if (!access.allowed) {
+      res.status(403).json({
+        locked: true,
+        error: access.lockReason || 'Upgrade your membership plan to unlock this lesson.',
+      });
+      return;
+    }
+
     const content = typeof req.body?.content === 'string' ? req.body.content.slice(0, 10000) : '';
 
     db.prepare(`
@@ -1019,6 +1116,24 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
 
       if (!quiz) {
         res.status(404).json({ error: 'Quiz not found.' });
+        return;
+      }
+
+      const access = checkLessonAccessByLessonId({
+        lessonId: quiz.lesson_id,
+        userId,
+        roleSlug: req.authUser!.roleSlug,
+        permissions: req.authUser!.permissions,
+      });
+      if (!access.found) {
+        res.status(404).json({ error: 'Lesson not found.' });
+        return;
+      }
+      if (!access.allowed) {
+        res.status(403).json({
+          locked: true,
+          error: access.lockReason || 'Upgrade your membership plan to unlock this quiz.',
+        });
         return;
       }
 

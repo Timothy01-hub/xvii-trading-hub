@@ -8,6 +8,7 @@ export interface EffectiveEntitlement {
   planName: string;
   isActive: boolean;
   isExpiredOrBlocked: boolean;
+  accountInactive: boolean;
   featureFlags: Record<string, boolean | number | string>;
 }
 
@@ -27,6 +28,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
       planName: 'Staff / Content Access',
       isActive: true,
       isExpiredOrBlocked: false,
+      accountInactive: false,
       featureFlags: { lessons_full: true, lessons_preview: true },
     };
   }
@@ -40,6 +42,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
       planName: 'Account Inactive',
       isActive: false,
       isExpiredOrBlocked: true,
+      accountInactive: true,
       featureFlags: {},
     };
   }
@@ -50,6 +53,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
       planName: 'Open Access',
       isActive: true,
       isExpiredOrBlocked: false,
+      accountInactive: false,
       featureFlags: { lessons_full: true, lessons_preview: true },
     };
   }
@@ -82,6 +86,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
         planName: sub.name,
         isActive: true,
         isExpiredOrBlocked: false,
+        accountInactive: false,
         featureFlags: JSON.parse(String(sub.feature_flags || '{}')),
       };
     }
@@ -90,6 +95,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
       planName: sub.name,
       isActive: false,
       isExpiredOrBlocked: true,
+      accountInactive: false,
       featureFlags: {},
     };
   }
@@ -111,6 +117,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
       planName: mem.name,
       isActive: true,
       isExpiredOrBlocked: false,
+      accountInactive: false,
       featureFlags: JSON.parse(String(mem.feature_flags || '{}')),
     };
   }
@@ -120,6 +127,7 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
     planName: mem?.name || 'Expired',
     isActive: false,
     isExpiredOrBlocked: true,
+    accountInactive: false,
     featureFlags: {},
   };
 }
@@ -128,8 +136,10 @@ export function resolveUserLearningEntitlement(userId: string, roleSlug: string,
  * Checks whether a member can access a specific lesson inside a course.
  * Rules:
  *  - Editors/Developers always have access
- *  - Expired trial or expired subscription loses access immediately (even to paid/preview modules)
- *  - Free Preview lessons (or first lesson of a course when course allows free_trial / preview) are open to active Free Trial members
+ *  - Deleted or unpublished lessons/courses are unavailable to members
+ *  - Suspended, inactive, or deleted accounts remain locked out of all lessons
+ *  - Lessons marked Free Preview (is_free_preview) stay open to active accounts even if their trial or subscription has expired
+ *  - Paid lessons (and first-lesson free trial previews) require an active trial/subscription or subscriptions enforcement off
  *  - Paid plans (standard, premium, etc.) grant access if plan slug is in course.allowed_plan_slugs OR featureFlags.lessons_full === true
  */
 export function checkLessonAccess(params: {
@@ -158,7 +168,7 @@ export function checkLessonAccess(params: {
   }
 
   const ent = resolveUserLearningEntitlement(params.userId, params.roleSlug, params.permissions);
-  if (ent.isExpiredOrBlocked || !ent.planSlug) {
+  if (ent.accountInactive) {
     return {
       allowed: false,
       lockReason: 'Your trial or subscription has expired. Renew a plan to restore full lesson access (your progress is saved).',
@@ -169,9 +179,16 @@ export function checkLessonAccess(params: {
     return { allowed: true, lockReason: null };
   }
 
-  // Developer explicitly marked Free Preview
+  // Developer explicitly marked Free Preview (stays open for active accounts even when trial/subscription expired)
   if (params.lessonIsFreePreview) {
     return { allowed: true, lockReason: null };
+  }
+
+  if (ent.isExpiredOrBlocked || !ent.planSlug) {
+    return {
+      allowed: false,
+      lockReason: 'Your trial or subscription has expired. Renew a plan to restore full lesson access (your progress is saved).',
+    };
   }
 
   // Free Trial gets selected free lessons & the first lesson of each published course
@@ -229,22 +246,17 @@ export interface LessonTutorSource {
   lockReason: string | null;
 }
 
-/**
- * Loads a lesson and runs the exact same access check as GET /lessons/play/:id
- * without modifying the existing player route.
- */
-export function loadLessonForTutorAccessCheck(params: {
+export function checkLessonAccessByLessonId(params: {
   lessonId: string;
   userId: string;
   roleSlug: string;
   permissions: string[];
-}): LessonTutorSource | null {
+}): { found: false } | { found: true; courseId: string; allowed: boolean; lockReason: string | null } {
   const lesson = db
     .prepare(
-      `SELECT l.id, l.course_id, l.title, l.blocks, l.is_free_preview, l.status, l.deleted_at,
-              m.title as module_title, m.deleted_at as mod_deleted,
-              c.title as course_title, c.level as course_level, c.status as course_status,
-              c.allowed_plan_slugs, c.deleted_at as course_deleted
+      `SELECT l.id, l.course_id, l.is_free_preview, l.status, l.deleted_at,
+              m.deleted_at as mod_deleted,
+              c.status as course_status, c.allowed_plan_slugs, c.deleted_at as course_deleted
        FROM lessons l
        JOIN course_modules m ON m.id = l.module_id
        JOIN courses c ON c.id = l.course_id
@@ -253,7 +265,7 @@ export function loadLessonForTutorAccessCheck(params: {
     .get(params.lessonId) as Record<string, unknown> | undefined;
 
   if (!lesson || lesson.deleted_at || lesson.mod_deleted || lesson.course_deleted) {
-    return null;
+    return { found: false };
   }
 
   const orderedLessons = db
@@ -288,6 +300,46 @@ export function loadLessonForTutorAccessCheck(params: {
     lessonStatus: String(lesson.status),
     isDeleted: false,
   });
+
+  return {
+    found: true,
+    courseId: String(lesson.course_id),
+    allowed: access.allowed,
+    lockReason: access.lockReason,
+  };
+}
+
+/**
+ * Loads a lesson and runs the exact same access check as GET /lessons/play/:id
+ * without modifying the existing player route.
+ */
+export function loadLessonForTutorAccessCheck(params: {
+  lessonId: string;
+  userId: string;
+  roleSlug: string;
+  permissions: string[];
+}): LessonTutorSource | null {
+  const lesson = db
+    .prepare(
+      `SELECT l.id, l.course_id, l.title, l.blocks, l.is_free_preview, l.status, l.deleted_at,
+              m.title as module_title, m.deleted_at as mod_deleted,
+              c.title as course_title, c.level as course_level, c.status as course_status,
+              c.allowed_plan_slugs, c.deleted_at as course_deleted
+       FROM lessons l
+       JOIN course_modules m ON m.id = l.module_id
+       JOIN courses c ON c.id = l.course_id
+       WHERE l.id = ? LIMIT 1`
+    )
+    .get(params.lessonId) as Record<string, unknown> | undefined;
+
+  if (!lesson || lesson.deleted_at || lesson.mod_deleted || lesson.course_deleted) {
+    return null;
+  }
+
+  const access = checkLessonAccessByLessonId(params);
+  if (!access.found) {
+    return null;
+  }
 
   let blocks: LessonTutorBlock[] = [];
   try {

@@ -184,7 +184,7 @@ export function MemberDashboard({
                 {sub ? 'Your Paid Membership Has Expired' : 'Your 30-Day Free Trial Has Ended'}
               </h2>
               <p className="text-sm text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-                Premium lessons and member access are paused until you activate or renew a Standard or Premium plan via Airtel Money or MTN Mobile Money. All your completed lessons, quiz scores, and private notes remain saved.
+                Paid lessons and member perks are paused until you activate or renew a Standard or Premium plan via Airtel Money or MTN Mobile Money. Free Preview lessons remain open in the course catalogue, and all your completed lessons, quiz scores, and private notes remain saved.
               </p>
             </div>
             <div className="p-4 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] space-y-1">

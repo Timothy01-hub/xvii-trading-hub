@@ -511,6 +511,7 @@ export interface LearningEntitlement {
   planName: string;
   isActive: boolean;
   isExpiredOrBlocked: boolean;
+  accountInactive?: boolean;
   featureFlags: Record<string, boolean | number | string>;
 }
 

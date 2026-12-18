@@ -525,7 +525,7 @@ export function MemberLearningPanel({
                     Your membership or 30-day free trial has expired
                   </p>
                   <p className="text-xs text-[var(--warning-text)] mt-0.5">
-                    All your saved lesson progress, quiz scores, and private notes remain intact. Renew to restore access.
+                    Free Preview lessons remain open. All your saved lesson progress, quiz scores, and private notes remain intact — renew to unlock paid courses.
                   </p>
                 </div>
               </div>
