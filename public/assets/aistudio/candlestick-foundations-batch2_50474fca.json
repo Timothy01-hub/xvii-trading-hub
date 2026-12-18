@@ -1,0 +1,2028 @@
+{
+ "format": "xvii-course-import",
+ "version": 1,
+ "course": {
+  "key": "candlestick-foundations",
+  "title": "Candlestick Foundations",
+  "description": "Learn to read price like a pro from day one. Start with what trading really is, then master candlesticks step by step with animated charts, practice challenges and your own AI Tutor. Built for complete beginners. Education only, not financial advice.",
+  "level": "Beginner",
+  "categorySlug": "forex-trading",
+  "estimatedDurationMinutes": 190,
+  "tags": [
+   "beginner",
+   "candlesticks",
+   "price action",
+   "forex"
+  ],
+  "language": "English",
+  "freeForEveryone": true
+ },
+ "modules": [
+  {
+   "key": "cf-mod-pairs-trios",
+   "title": "Module 3: Reading Candle Pairs and Trios",
+   "description": "Engulfing, harami, tweezers, morning and evening stars, and a practice lab with a five-question routine.",
+   "lessons": [
+    {
+     "key": "cf-pairs-engulfing",
+     "title": "Bullish and Bearish Engulfing: The Takeover",
+     "summary": "Spot the two-candle pattern where one side swallows the other's whole fight.",
+     "estimatedMinutes": 11,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "A one-candle takeover",
+       "body": "## A one-candle takeover\n\nAn **engulfing pattern** has two candles. The second candle's body is so big that it completely **covers (engulfs)** the body of the candle before it.\n\nThe message is simple and dramatic: whoever was winning the last round just got **overwhelmed**.\n\n- **Bullish engulfing:** appears after a fall. A small bearish candle is followed by a large bullish candle that swallows it\n- **Bearish engulfing:** appears after a rise. A small bullish candle is followed by a large bearish candle that swallows it\n\nIn forex, a new candle usually opens close to where the last one closed, so we focus on the **bodies**. The second body should cover the first body."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Bullish engulfing",
+       "caption": "The last small bearish candle gets swallowed by one big bullish candle.",
+       "description": "Made-up practice chart. Four falling candles, the last one small. Then a large bullish candle whose body covers the small bearish body, followed by three rising candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 100.3,
+          "l": 98.3,
+          "c": 98.6
+         },
+         {
+          "o": 98.6,
+          "h": 98.9,
+          "l": 97.1,
+          "c": 97.4
+         },
+         {
+          "o": 97.4,
+          "h": 97.7,
+          "l": 95.5,
+          "c": 95.8
+         },
+         {
+          "o": 95.8,
+          "h": 96.0,
+          "l": 94.8,
+          "c": 95.1
+         },
+         {
+          "o": 95.1,
+          "h": 98.2,
+          "l": 94.8,
+          "c": 97.9
+         },
+         {
+          "o": 97.9,
+          "h": 99.5,
+          "l": 97.6,
+          "c": 99.2
+         },
+         {
+          "o": 99.2,
+          "h": 100.5,
+          "l": 99.0,
+          "c": 100.2
+         },
+         {
+          "o": 100.2,
+          "h": 101.7,
+          "l": 100.0,
+          "c": 101.4
+         }
+        ],
+        "annotations": [
+         {
+          "id": "e1",
+          "type": "highlight",
+          "from": 3,
+          "to": 4
+         },
+         {
+          "id": "el",
+          "type": "label",
+          "candle": 4,
+          "text": "Bullish engulfing",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "A steady fall, and the last candle is small. The sellers are running low on energy.",
+          "revealCandles": 4,
+          "show": []
+         },
+         {
+          "text": "Then one big bullish candle covers the whole body of the small bearish one. Buyers took over, and fast.",
+          "revealCandles": 5,
+          "show": [
+           "e1",
+           "el"
+          ]
+         },
+         {
+          "text": "In this practice chart price rose afterwards. In real markets it does not always follow through, so we look for confirmation and always limit risk.",
+          "revealCandles": 8,
+          "show": [
+           "e1",
+           "el"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the engulfing candle (the big one that swallows).",
+         "correctCandles": [
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "candle_chart",
+       "title": "Bearish engulfing",
+       "caption": "The mirror image: sellers swallow the last bullish candle.",
+       "description": "Made-up practice chart. Four rising candles, the last one small. Then a large bearish candle whose body covers the small bullish body, followed by three falling candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 101.7,
+          "l": 99.7,
+          "c": 101.4
+         },
+         {
+          "o": 101.4,
+          "h": 102.9,
+          "l": 101.1,
+          "c": 102.6
+         },
+         {
+          "o": 102.6,
+          "h": 104.5,
+          "l": 102.3,
+          "c": 104.2
+         },
+         {
+          "o": 104.2,
+          "h": 105.2,
+          "l": 104.0,
+          "c": 104.9
+         },
+         {
+          "o": 104.9,
+          "h": 105.2,
+          "l": 101.8,
+          "c": 102.1
+         },
+         {
+          "o": 102.1,
+          "h": 102.4,
+          "l": 100.5,
+          "c": 100.8
+         },
+         {
+          "o": 100.8,
+          "h": 101.1,
+          "l": 99.6,
+          "c": 99.8
+         },
+         {
+          "o": 99.8,
+          "h": 100.1,
+          "l": 98.4,
+          "c": 98.6
+         }
+        ],
+        "annotations": [
+         {
+          "id": "b1",
+          "type": "highlight",
+          "from": 3,
+          "to": 4
+         },
+         {
+          "id": "bl",
+          "type": "label",
+          "candle": 4,
+          "text": "Bearish engulfing",
+          "position": "above"
+         }
+        ],
+        "steps": [
+         {
+          "text": "A steady rise, and the last candle is small. The buyers are losing steam.",
+          "revealCandles": 4,
+          "show": []
+         },
+         {
+          "text": "One big bearish candle covers the whole body of the small bullish one. Sellers took over.",
+          "revealCandles": 5,
+          "show": [
+           "b1",
+           "bl"
+          ]
+         },
+         {
+          "text": "Price fell afterwards here. Remember, a clue is not a promise.",
+          "revealCandles": 8,
+          "show": [
+           "b1",
+           "bl"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the engulfing candle (the big one that swallows).",
+         "correctCandles": [
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Bigger is stronger",
+       "body": "Compare the engulfing candle with recent candles. If it is much bigger than the ones around it, the takeover message is stronger."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Not in the middle of nowhere",
+       "body": "An engulfing candle in a choppy sideways market is mostly noise. It means far more after a clear rise or fall, and near an important price level (you will learn those soon)."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Engulfing: the second candle's body covers the first candle's body\n- Bullish after a fall, bearish after a rise\n- Strongest after a clear move, and when the candle is big compared to its neighbours\n- It is a clue, not a guarantee\n\n**Try this:** scroll back on a chart and find three engulfing candles. Did price follow through each time?"
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can recognise bullish and bearish engulfing patterns, explain that the second body covers the first body, say where each is most meaningful, and remember that it is a clue and not a guarantee.",
+      "teachingNotes": "Describe engulfing as a takeover: the second candle overwhelms the first candle's fight. Bullish engulfing: after a decline, a small bearish candle then a large bullish candle whose body covers it. Bearish engulfing is the mirror after an advance. Mention that in forex a candle often opens near the previous close, so we compare bodies, not wicks. Stress context: after a clear move, near an important level, and large relative to recent candles. In a sideways market engulfing candles are mostly noise. Always say it is a clue and never a guarantee, and mention confirmation. The challenges ask the learner to tap the big engulfing candle. Good check questions: What must the second candle do? Where is a bullish engulfing most meaningful? Why can engulfing candles be noise?",
+      "keyTerms": "engulfing, bullish engulfing, bearish engulfing, body, takeover, momentum, confirmation",
+      "commonMistakes": "Comparing wicks instead of bodies; trading every engulfing candle in a sideways market; ignoring the size of the candle compared with its neighbours; treating it as a guaranteed signal."
+     }
+    },
+    {
+     "key": "cf-pairs-harami",
+     "title": "The Harami: A Candle Inside a Candle",
+     "summary": "Read the early-warning pattern where a small candle sits inside a big one.",
+     "estimatedMinutes": 9,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "The pregnant candle",
+       "body": "## The pregnant candle\n\n*Harami* is an old Japanese word often translated as **pregnant**. The picture fits: a big candle (the mother) holds a small candle (the baby) inside its body.\n\nThe first candle is large. The second candle is small, and its body sits **inside the body of the first**.\n\nWhat does it say? The big move **suddenly lost its energy**. After a big push, the next candle barely moves.\n\n- **Bullish harami:** a large bearish candle, then a small candle inside it. Sellers may be running out of steam\n- **Bearish harami:** a large bullish candle, then a small candle inside it. Buyers may be running out of steam"
+      },
+      {
+       "type": "candle_chart",
+       "title": "Bullish harami",
+       "caption": "A big candle, then a small one tucked inside it.",
+       "description": "Made-up practice chart. Price falls, and a very large bearish candle appears. The next candle is small and sits inside the body of the big one. Price then rises for three candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 100.3,
+          "l": 98.4,
+          "c": 98.7
+         },
+         {
+          "o": 98.7,
+          "h": 99.0,
+          "l": 97.3,
+          "c": 97.6
+         },
+         {
+          "o": 97.6,
+          "h": 97.9,
+          "l": 95.8,
+          "c": 96.1
+         },
+         {
+          "o": 96.1,
+          "h": 96.4,
+          "l": 92.6,
+          "c": 92.9
+         },
+         {
+          "o": 93.8,
+          "h": 95.6,
+          "l": 93.4,
+          "c": 95.1
+         },
+         {
+          "o": 95.1,
+          "h": 96.8,
+          "l": 94.8,
+          "c": 96.5
+         },
+         {
+          "o": 96.5,
+          "h": 98.0,
+          "l": 96.2,
+          "c": 97.7
+         },
+         {
+          "o": 97.7,
+          "h": 99.0,
+          "l": 97.5,
+          "c": 98.7
+         }
+        ],
+        "annotations": [
+         {
+          "id": "m",
+          "type": "highlight",
+          "from": 3,
+          "to": 4
+         },
+         {
+          "id": "hl",
+          "type": "label",
+          "candle": 4,
+          "text": "Harami: small candle inside",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "A fall, ending with a very large bearish candle. Sellers pushed hard.",
+          "revealCandles": 4,
+          "show": []
+         },
+         {
+          "text": "The next candle is small and stays inside the big body. The push has suddenly stalled.",
+          "revealCandles": 5,
+          "show": [
+           "m",
+           "hl"
+          ]
+         },
+         {
+          "text": "Here buyers took over. A harami only says the move is slowing, it does not say which way comes next.",
+          "revealCandles": 8,
+          "show": [
+           "m",
+           "hl"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the small candle inside the big one.",
+         "correctCandles": [
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "Harami versus engulfing",
+       "body": "## Harami versus engulfing\n\nThey look like opposites, and the stories are different:\n\n- **Engulfing:** the second candle is **bigger** and takes over. A strong message\n- **Harami:** the second candle is **smaller** and stays inside. A gentler warning that momentum is slowing\n\nBecause a harami is a softer signal, many traders treat it as a reason to **pay attention**, not a reason to act. Waiting for the next candle is even more important here."
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "The harami and the doji are cousins",
+       "body": "If the small candle inside is a doji, you have an even stronger sign of indecision. Combine what you already learned."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Small is not the same as reversed",
+       "body": "Sometimes a harami is just a short rest before the old move continues. The pattern shows slowing, not a changed direction."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Harami: a small candle inside the body of a big one\n- It shows a big move losing energy, a softer signal than engulfing\n- Wait for the next candle and think about context\n\n**Try this:** find a big candle on a chart and see what the next candle did. Was it a harami?"
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can recognise a harami, explain it as a big move losing energy, and tell it apart from an engulfing pattern.",
+      "teachingNotes": "Explain harami as a big candle followed by a small candle whose body sits inside the first body. The name is often translated as pregnant. Bullish harami: after a decline, a large bearish candle then a small candle inside. Bearish harami is the mirror after an advance. Compare with engulfing: engulfing is bigger and stronger, harami is smaller and a softer warning of slowing momentum. Stress that it shows slowing, not a changed direction, and that the next candle is the clue. A doji inside the big candle is an even stronger sign of indecision. Do not promise outcomes. The challenge asks the learner to tap the small candle inside the big one. Good check questions: How is a harami different from an engulfing pattern? Does a harami guarantee a reversal?",
+      "keyTerms": "harami, inside body, momentum, slowing, indecision, engulfing",
+      "commonMistakes": "Treating a harami as a strong reversal signal; confusing it with engulfing; ignoring context; not waiting for the next candle."
+     }
+    },
+    {
+     "key": "cf-pairs-tweezers",
+     "title": "Tweezer Tops and Bottoms: The Same Wall Twice",
+     "summary": "Recognise two candles that stop at exactly the same price, and what that tells you.",
+     "estimatedMinutes": 9,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "Tapping the same wall twice",
+       "body": "## Tapping the same wall twice\n\nImagine throwing a ball at a wall. If it hits the same spot twice and bounces back both times, you learn that **spot is solid**.\n\nA **tweezer pattern** is two candles in a row with almost the **same high** or the **same low**. Price tried to go past a level, twice, and failed both times.\n\n- **Tweezer bottom:** two candles with matching **lows**, after a fall. Sellers failed to push lower twice\n- **Tweezer top:** two candles with matching **highs**, after a rise. Buyers failed to push higher twice\n\nThe two candles can be different colours and different sizes. The matching high or low is what counts."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Tweezer bottom",
+       "caption": "Two candles, one identical low. Sellers hit the same wall twice.",
+       "description": "Made-up practice chart. Price falls for three candles. Then two candles in a row, a bearish one and a bullish one, share the same low price. Price then rises for three candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 100.3,
+          "l": 98.3,
+          "c": 98.6
+         },
+         {
+          "o": 98.6,
+          "h": 98.9,
+          "l": 97.1,
+          "c": 97.4
+         },
+         {
+          "o": 97.4,
+          "h": 97.7,
+          "l": 95.6,
+          "c": 95.9
+         },
+         {
+          "o": 95.9,
+          "h": 96.1,
+          "l": 94.85,
+          "c": 95.2
+         },
+         {
+          "o": 95.2,
+          "h": 96.6,
+          "l": 94.85,
+          "c": 96.3
+         },
+         {
+          "o": 96.3,
+          "h": 97.8,
+          "l": 96.0,
+          "c": 97.5
+         },
+         {
+          "o": 97.5,
+          "h": 98.8,
+          "l": 97.3,
+          "c": 98.5
+         },
+         {
+          "o": 98.5,
+          "h": 100.1,
+          "l": 98.3,
+          "c": 99.8
+         }
+        ],
+        "annotations": [
+         {
+          "id": "tw",
+          "type": "highlight",
+          "from": 3,
+          "to": 4
+         },
+         {
+          "id": "tl",
+          "type": "label",
+          "candle": 4,
+          "text": "Tweezer bottom: matching lows",
+          "position": "below"
+         },
+         {
+          "id": "floor",
+          "type": "hline",
+          "price": 94.85,
+          "text": "Same low, twice"
+         }
+        ],
+        "steps": [
+         {
+          "text": "A steady fall. Sellers are in control.",
+          "revealCandles": 3,
+          "show": []
+         },
+         {
+          "text": "Two candles in a row reach the same low, then price turns. Sellers could not go lower, twice.",
+          "revealCandles": 5,
+          "show": [
+           "tw",
+           "tl",
+           "floor"
+          ]
+         },
+         {
+          "text": "Price lifted away from that low. That is the story. Whether it lasts is a different question.",
+          "revealCandles": 8,
+          "show": [
+           "tw",
+           "tl",
+           "floor"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the two candles with matching lows.",
+         "correctCandles": [
+          3,
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "Tweezer tops",
+       "body": "## Tweezer tops\n\nFlip the picture upside down. After a rise, two candles in a row reach the **same high**, and then price turns down. Buyers hit a ceiling twice and gave up.\n\nReal charts are rarely perfect. If the highs or lows are **very close** (a hair's width apart), most traders count it. The idea matters more than the exact decimal."
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Bigger story, better clue",
+       "body": "A tweezer that forms at a price level where the market has turned before (you will learn about support and resistance soon) is far more interesting than one in the middle of nowhere."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Two candles are still just two candles",
+       "body": "Do not treat a tweezer as a promise. It is a clue that a level held twice, and levels can break the third time."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Tweezer bottom: matching lows after a fall\n- Tweezer top: matching highs after a rise\n- It shows a price level that was rejected twice\n- It is a clue, not a guarantee\n\n**Try this:** find a tweezer top and a tweezer bottom on a chart. What happened after each?"
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can recognise tweezer tops and bottoms, explain them as a price level that was rejected twice, and understand they are clues, not guarantees.",
+      "teachingNotes": "Use the wall analogy: hitting the same wall twice shows the wall is solid. A tweezer bottom is two consecutive candles with almost identical lows after a decline, and a tweezer top is two with almost identical highs after an advance. The colours and sizes can differ. In real markets the highs or lows are rarely perfect; very close is usually accepted. Link to later learning: a tweezer at a known support or resistance level is a stronger clue. Never promise an outcome; levels can break. The challenge asks the learner to tap the two candles with matching lows. Good check questions: What does a tweezer bottom tell you about sellers? Do the candles have to be the same colour?",
+      "keyTerms": "tweezer top, tweezer bottom, matching highs, matching lows, rejection, support, resistance",
+      "commonMistakes": "Demanding perfect matches; trading tweezers in the middle of a range; assuming the level can never break; ignoring the trend before the pattern."
+     }
+    },
+    {
+     "key": "cf-pairs-stars",
+     "title": "Morning Star and Evening Star: Sunrise and Sunset",
+     "summary": "Read the three-candle patterns that show a trend changing its mind.",
+     "estimatedMinutes": 11,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "Three candles, one story",
+       "body": "## Three candles, one story\n\nThe **morning star** and the **evening star** are three-candle patterns. Think of a day beginning or ending.\n\n**Morning star** (a bullish turn, after a fall):\n- Candle 1: a large bearish candle. Sellers in charge\n- Candle 2: a small candle, a pause or a doji. Nobody is in charge\n- Candle 3: a large bullish candle that closes well into the first candle's body. Buyers take over\n\nThe sun is rising after a dark night."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Morning star",
+       "caption": "Big fall, a pause, a big rise: three steps from night to sunrise.",
+       "description": "Made-up practice chart. Price falls with a very large bearish candle. A tiny candle follows, then a large bullish candle closes well up inside the first one. Price then rises for two more candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 100.3,
+          "l": 98.5,
+          "c": 98.8
+         },
+         {
+          "o": 98.8,
+          "h": 99.1,
+          "l": 97.5,
+          "c": 97.8
+         },
+         {
+          "o": 97.8,
+          "h": 98.1,
+          "l": 96.1,
+          "c": 96.4
+         },
+         {
+          "o": 96.4,
+          "h": 96.7,
+          "l": 93.3,
+          "c": 93.6
+         },
+         {
+          "o": 93.3,
+          "h": 93.7,
+          "l": 92.6,
+          "c": 93.1
+         },
+         {
+          "o": 93.2,
+          "h": 96.4,
+          "l": 92.9,
+          "c": 96.0
+         },
+         {
+          "o": 96.0,
+          "h": 97.5,
+          "l": 95.7,
+          "c": 97.2
+         },
+         {
+          "o": 97.2,
+          "h": 98.6,
+          "l": 97.0,
+          "c": 98.3
+         }
+        ],
+        "annotations": [
+         {
+          "id": "ms",
+          "type": "highlight",
+          "from": 3,
+          "to": 5
+         },
+         {
+          "id": "star",
+          "type": "label",
+          "candle": 4,
+          "text": "The star: a pause",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Candle 1: a large bearish candle. Sellers are firmly in control.",
+          "revealCandles": 4,
+          "show": []
+         },
+         {
+          "text": "Candle 2: a tiny candle. The fall has run out of steam, and nobody is winning.",
+          "revealCandles": 5,
+          "show": [
+           "star"
+          ]
+         },
+         {
+          "text": "Candle 3: a large bullish candle closes well inside the first one. Control has changed hands.",
+          "revealCandles": 8,
+          "show": [
+           "ms",
+           "star"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the middle candle of the morning star.",
+         "correctCandles": [
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "Evening star",
+       "body": "## Evening star\n\nThe mirror image, after a **rise**:\n- Candle 1: a large bullish candle. Buyers in charge\n- Candle 2: a small candle, a pause or a doji\n- Candle 3: a large bearish candle that closes well into the first candle's body. Sellers take over\n\nThe sun is setting after a bright day.\n\n**The test of a good star:** the third candle should close **past the halfway point** of the first candle. The deeper it goes, the stronger the message."
+      },
+      {
+       "type": "callout",
+       "variant": "remember",
+       "title": "Stars are slow but clear",
+       "body": "Three-candle patterns take longer to form than single candles, so they are less common. In exchange, they carry more evidence."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Do not force it",
+       "body": "If you have to squint to see a star, it is probably not one. Wait for the pattern to show itself clearly, and always plan how much you could lose."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Morning star (after a fall): big bearish, small pause, big bullish\n- Evening star (after a rise): big bullish, small pause, big bearish\n- The third candle should close past the halfway point of the first\n- They are clues, not guarantees\n\n**Try this:** draw a line at the halfway point of the first candle of a star. Did the third candle cross it?"
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can recognise morning and evening stars, describe the three candles in each, and apply the halfway test to the third candle.",
+      "teachingNotes": "Use the sunrise and sunset analogy. Morning star (bullish, after a decline): a large bearish candle, then a small-bodied candle that shows a pause (it can be a doji), then a large bullish candle that closes well into the body of the first candle. Evening star (bearish, after an advance) is the mirror. Teach the halfway test: the third candle should close beyond the midpoint of the first candle's body. Mention that stars are less common than two-candle patterns but carry more evidence. Always say they are clues, not guarantees, and mention risk. The challenge asks the learner to tap the middle candle of the morning star. Good check questions: What does the small middle candle represent? What is the halfway test?",
+      "keyTerms": "morning star, evening star, three-candle pattern, midpoint, pause, reversal",
+      "commonMistakes": "Calling any three candles a star; ignoring the halfway test; ignoring the preceding trend; assuming a star always works."
+     }
+    },
+    {
+     "key": "cf-pairs-lab",
+     "title": "Pattern Lab: Name That Pattern",
+     "summary": "Practise on fresh charts, and learn the five-question routine for reading any pattern.",
+     "estimatedMinutes": 12,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "Welcome to the lab",
+       "body": "## Welcome to the lab\n\nTime to practise. Three made-up charts below each hide a pattern from this module. Find it, name it, and say what it suggests.\n\nFor every pattern you meet, ask the **five-question routine**:\n\n- **1. Where is it?** In the middle of nowhere, or near a level where price turned before?\n- **2. What came before?** A clear rise or fall, or a sideways mess?\n- **3. What does it say about control?** Who is winning, and is that changing?\n- **4. Has the next candle agreed?** Confirmation beats guessing\n- **5. What is my risk?** If I am wrong, how much could I lose?"
+      },
+      {
+       "type": "candle_chart",
+       "title": "Lab 1: Find the takeover",
+       "caption": "After a rise, one candle swallows the last. Which pattern is this?",
+       "description": "Made-up practice chart. Price rises for five candles, the last one small. A very large bearish candle follows that covers the small candle's body, then price falls for three more candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 101.5,
+          "l": 99.7,
+          "c": 101.2
+         },
+         {
+          "o": 101.2,
+          "h": 103.0,
+          "l": 100.9,
+          "c": 102.7
+         },
+         {
+          "o": 102.7,
+          "h": 104.3,
+          "l": 102.4,
+          "c": 104.0
+         },
+         {
+          "o": 104.0,
+          "h": 105.9,
+          "l": 103.7,
+          "c": 105.6
+         },
+         {
+          "o": 105.6,
+          "h": 106.7,
+          "l": 105.4,
+          "c": 106.4
+         },
+         {
+          "o": 106.4,
+          "h": 106.7,
+          "l": 103.1,
+          "c": 103.4
+         },
+         {
+          "o": 103.4,
+          "h": 103.7,
+          "l": 102.0,
+          "c": 102.3
+         },
+         {
+          "o": 102.3,
+          "h": 102.6,
+          "l": 100.6,
+          "c": 100.9
+         },
+         {
+          "o": 100.9,
+          "h": 101.2,
+          "l": 99.8,
+          "c": 100.0
+         }
+        ],
+        "steps": [
+         {
+          "text": "Study the whole chart before you answer.",
+          "revealCandles": 9,
+          "show": []
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the candle that completes the pattern.",
+         "correctCandles": [
+          5
+         ]
+        }
+       }
+      },
+      {
+       "type": "candle_chart",
+       "title": "Lab 2: Find the middle candle",
+       "caption": "Three candles, one sunset. Which candle is the pause?",
+       "description": "Made-up practice chart. Price rises with a very large bullish candle. A tiny candle follows at the top, then a large bearish candle closes deep into the first. Price then falls for two more candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 101.4,
+          "l": 99.7,
+          "c": 101.1
+         },
+         {
+          "o": 101.1,
+          "h": 102.7,
+          "l": 100.8,
+          "c": 102.4
+         },
+         {
+          "o": 102.4,
+          "h": 104.2,
+          "l": 102.1,
+          "c": 103.9
+         },
+         {
+          "o": 103.9,
+          "h": 107.0,
+          "l": 103.6,
+          "c": 106.7
+         },
+         {
+          "o": 107.0,
+          "h": 107.7,
+          "l": 106.6,
+          "c": 107.2
+         },
+         {
+          "o": 107.0,
+          "h": 107.3,
+          "l": 103.9,
+          "c": 104.2
+         },
+         {
+          "o": 104.2,
+          "h": 104.5,
+          "l": 102.7,
+          "c": 103.0
+         },
+         {
+          "o": 103.0,
+          "h": 103.3,
+          "l": 101.8,
+          "c": 102.0
+         }
+        ],
+        "steps": [
+         {
+          "text": "A rise, a pause and a big drop. Name the pattern, then find the middle candle.",
+          "revealCandles": 8,
+          "show": []
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the middle candle (the pause).",
+         "correctCandles": [
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "candle_chart",
+       "title": "Lab 3: Same wall twice",
+       "caption": "Two candles, one identical high. Which pattern is this?",
+       "description": "Made-up practice chart. Price rises for three candles. Then two candles in a row, a bullish one and a bearish one, reach the same high. Price then falls for three candles.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 101.6,
+          "l": 99.7,
+          "c": 101.3
+         },
+         {
+          "o": 101.3,
+          "h": 103.0,
+          "l": 101.0,
+          "c": 102.7
+         },
+         {
+          "o": 102.7,
+          "h": 104.2,
+          "l": 102.4,
+          "c": 103.9
+         },
+         {
+          "o": 103.9,
+          "h": 105.15,
+          "l": 103.7,
+          "c": 104.8
+         },
+         {
+          "o": 104.8,
+          "h": 105.15,
+          "l": 103.7,
+          "c": 103.9
+         },
+         {
+          "o": 103.9,
+          "h": 104.2,
+          "l": 102.3,
+          "c": 102.6
+         },
+         {
+          "o": 102.6,
+          "h": 102.9,
+          "l": 101.2,
+          "c": 101.5
+         },
+         {
+          "o": 101.5,
+          "h": 101.8,
+          "l": 100.3,
+          "c": 100.5
+         }
+        ],
+        "steps": [
+         {
+          "text": "Look for two candles that stopped at exactly the same price.",
+          "revealCandles": 8,
+          "show": []
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the two candles with matching highs.",
+         "correctCandles": [
+          3,
+          4
+         ]
+        }
+       }
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Answers: engulfing, evening star, tweezer top",
+       "body": "Lab 1 is a bearish engulfing, Lab 2 is an evening star, and Lab 3 is a tweezer top. If you spotted them all, you are reading charts. If not, go back to the lessons and try again. That is how everyone learns."
+      },
+      {
+       "type": "callout",
+       "variant": "remember",
+       "title": "Patterns are the words, not the whole sentence",
+       "body": "You can now read candle words. Next module you will learn the sentence: trends, support and resistance, where those words actually matter."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Use the five questions: where, what before, who is winning, next candle, my risk\n- Engulfing, harami, tweezers and stars are clues\n- Clues get stronger with context\n\n**Try this:** open any chart, pick a random spot and answer the five questions out loud."
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can identify engulfing, evening star and tweezer top patterns on practice charts, and can apply a five-question routine (where, what before, who is winning, next candle, risk) to any pattern.",
+      "teachingNotes": "This is a practice lesson. Keep the tone playful and encouraging. Teach the five-question routine: where is it, what came before, what does it say about control, has the next candle agreed, what is my risk. When the learner is unsure about a lab, guide them with questions rather than giving the answer straight away, then reveal it. Answers: Lab 1 is a bearish engulfing, Lab 2 is an evening star (the middle candle is the pause), Lab 3 is a tweezer top (two candles with matching highs). Remind them these are clues, not signals, and that risk comes first. Good check questions: What are the five questions? Why does context matter more than the shape?",
+      "keyTerms": "pattern, context, confirmation, risk, engulfing, evening star, tweezer top, routine",
+      "commonMistakes": "Looking at the pattern in isolation; skipping the check on what came before; forgetting to ask about risk; assuming the pattern always works."
+     }
+    }
+   ]
+  },
+  {
+   "key": "cf-mod-market-basics",
+   "title": "Module 4: Market Basics",
+   "description": "Trends, support and resistance, trendlines and a clean first chart with a daily practice routine.",
+   "lessons": [
+    {
+     "key": "cf-basics-trends",
+     "title": "Trends: Up, Down and Sideways",
+     "summary": "Learn to name the direction of the market by its highs and lows.",
+     "estimatedMinutes": 11,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "The market has a direction",
+       "body": "## The market has a direction\n\nPrice does not move in a straight line. It moves in **waves**: a push, a pullback, another push. The pattern of those waves tells you the **trend**.\n\nFirst, two simple words:\n- A **swing high** is a peak that price turned down from\n- A **swing low** is a dip that price turned up from\n\nNow the three kinds of market."
+      },
+      {
+       "type": "rich_text",
+       "title": "The uptrend",
+       "body": "## The uptrend\n\nIn an **uptrend**, each peak is **higher** than the last and each dip is **higher** than the last.\n\n- Higher highs\n- Higher lows\n\nBuyers keep winning more ground, and every time sellers push back, they get pushed back sooner."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Uptrend: higher highs, higher lows",
+       "caption": "Climbing stairs: up, small step back, up again.",
+       "description": "Made-up practice chart. Price rises in waves. Each peak is higher than the previous peak, and each dip stays higher than the previous dip.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 102.3,
+          "l": 99.7,
+          "c": 102.0
+         },
+         {
+          "o": 102.0,
+          "h": 102.3,
+          "l": 100.9,
+          "c": 101.2
+         },
+         {
+          "o": 101.2,
+          "h": 103.8,
+          "l": 100.9,
+          "c": 103.5
+         },
+         {
+          "o": 103.5,
+          "h": 103.8,
+          "l": 102.2,
+          "c": 102.5
+         },
+         {
+          "o": 102.5,
+          "h": 105.3,
+          "l": 102.2,
+          "c": 105.0
+         },
+         {
+          "o": 105.0,
+          "h": 105.3,
+          "l": 103.6,
+          "c": 103.9
+         },
+         {
+          "o": 103.9,
+          "h": 106.9,
+          "l": 103.6,
+          "c": 106.6
+         }
+        ],
+        "annotations": [
+         {
+          "id": "a1",
+          "type": "label",
+          "candle": 1,
+          "text": "Dip",
+          "position": "below"
+         },
+         {
+          "id": "a2",
+          "type": "label",
+          "candle": 2,
+          "text": "Higher high",
+          "position": "above"
+         },
+         {
+          "id": "a3",
+          "type": "label",
+          "candle": 3,
+          "text": "Higher low",
+          "position": "below"
+         },
+         {
+          "id": "a4",
+          "type": "label",
+          "candle": 4,
+          "text": "Higher high",
+          "position": "above"
+         },
+         {
+          "id": "a5",
+          "type": "label",
+          "candle": 5,
+          "text": "Higher low",
+          "position": "below"
+         },
+         {
+          "id": "a6",
+          "type": "label",
+          "candle": 6,
+          "text": "Higher high",
+          "position": "above"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Price rises, dips, then climbs to a new, higher peak.",
+          "revealCandles": 3,
+          "show": [
+           "a1",
+           "a2"
+          ]
+         },
+         {
+          "text": "The next dip stops above the last dip, and the next peak beats the last peak.",
+          "revealCandles": 5,
+          "show": [
+           "a1",
+           "a2",
+           "a3",
+           "a4"
+          ]
+         },
+         {
+          "text": "Higher highs and higher lows, again and again. That pattern is what we call an uptrend.",
+          "revealCandles": 7,
+          "show": [
+           "a1",
+           "a2",
+           "a3",
+           "a4",
+           "a5",
+           "a6"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "The downtrend",
+       "body": "## The downtrend\n\nIn a **downtrend**, it is the mirror image:\n\n- Lower highs\n- Lower lows\n\nSellers keep winning more ground, and each bounce fades sooner than the last."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Downtrend: lower highs, lower lows",
+       "caption": "Walking down stairs: down, small bounce, down again.",
+       "description": "Made-up practice chart. Price falls in waves. Each bounce peaks lower than the previous bounce, and each low is lower than the previous low.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 100.3,
+          "l": 97.7,
+          "c": 98.0
+         },
+         {
+          "o": 98.0,
+          "h": 99.1,
+          "l": 97.7,
+          "c": 98.8
+         },
+         {
+          "o": 98.8,
+          "h": 99.1,
+          "l": 96.2,
+          "c": 96.5
+         },
+         {
+          "o": 96.5,
+          "h": 97.8,
+          "l": 96.2,
+          "c": 97.5
+         },
+         {
+          "o": 97.5,
+          "h": 97.8,
+          "l": 94.7,
+          "c": 95.0
+         },
+         {
+          "o": 95.0,
+          "h": 96.4,
+          "l": 94.7,
+          "c": 96.1
+         },
+         {
+          "o": 96.1,
+          "h": 96.4,
+          "l": 93.1,
+          "c": 93.4
+         }
+        ],
+        "annotations": [
+         {
+          "id": "d2",
+          "type": "label",
+          "candle": 2,
+          "text": "Lower low",
+          "position": "below"
+         },
+         {
+          "id": "d3",
+          "type": "label",
+          "candle": 3,
+          "text": "Lower high",
+          "position": "above"
+         },
+         {
+          "id": "d4",
+          "type": "label",
+          "candle": 4,
+          "text": "Lower low",
+          "position": "below"
+         },
+         {
+          "id": "d5",
+          "type": "label",
+          "candle": 5,
+          "text": "Lower high",
+          "position": "above"
+         },
+         {
+          "id": "d6",
+          "type": "label",
+          "candle": 6,
+          "text": "Lower low",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Price falls and bounces, but the bounce fails to beat the earlier peak.",
+          "revealCandles": 4,
+          "show": [
+           "d2",
+           "d3"
+          ]
+         },
+         {
+          "text": "Each low is lower than the one before, and each bounce ends lower.",
+          "revealCandles": 7,
+          "show": [
+           "d2",
+           "d3",
+           "d4",
+           "d5",
+           "d6"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "The sideways market",
+       "body": "## The sideways market\n\nWhen price bounces between a ceiling and a floor without making progress, it is a **range** (also called a sideways market). Neither side is winning.\n\nRanges end with a **breakout**, when price closes decisively beyond the edge of the range. But beware: some breakouts fail and snap back (a *false breakout*)."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Sideways, then a breakout",
+       "caption": "Ten candles going nowhere, then one decisive move.",
+       "description": "Made-up practice chart. Price bounces up and down between roughly the same highs and lows for ten candles. Then a large bullish candle closes above the top of the range.",
+       "chart": {
+        "candles": [
+         {
+          "o": 102,
+          "h": 103.8,
+          "l": 101.7,
+          "c": 103.5
+         },
+         {
+          "o": 103.5,
+          "h": 105.0,
+          "l": 103.2,
+          "c": 104.7
+         },
+         {
+          "o": 104.7,
+          "h": 105.0,
+          "l": 102.6,
+          "c": 102.9
+         },
+         {
+          "o": 102.9,
+          "h": 103.2,
+          "l": 101.0,
+          "c": 101.3
+         },
+         {
+          "o": 101.3,
+          "h": 103.3,
+          "l": 101.0,
+          "c": 103.0
+         },
+         {
+          "o": 103.0,
+          "h": 104.8,
+          "l": 102.7,
+          "c": 104.5
+         },
+         {
+          "o": 104.5,
+          "h": 104.8,
+          "l": 102.5,
+          "c": 102.8
+         },
+         {
+          "o": 102.8,
+          "h": 103.1,
+          "l": 101.0,
+          "c": 101.3
+         },
+         {
+          "o": 101.3,
+          "h": 103.2,
+          "l": 101.0,
+          "c": 102.9
+         },
+         {
+          "o": 102.9,
+          "h": 105.0,
+          "l": 102.6,
+          "c": 104.7
+         },
+         {
+          "o": 104.7,
+          "h": 108.1,
+          "l": 104.4,
+          "c": 107.9
+         },
+         {
+          "o": 107.9,
+          "h": 109.2,
+          "l": 107.7,
+          "c": 108.9
+         }
+        ],
+        "annotations": [
+         {
+          "id": "rn",
+          "type": "label",
+          "candle": 5,
+          "text": "Range: no clear direction",
+          "position": "above"
+         },
+         {
+          "id": "bo",
+          "type": "label",
+          "candle": 10,
+          "text": "Breakout",
+          "position": "above"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Price bounces between about the same highs and lows. No trend.",
+          "revealCandles": 10,
+          "show": [
+           "rn"
+          ]
+         },
+         {
+          "text": "Then a big bullish candle closes above the top of the range. A breakout.",
+          "revealCandles": 12,
+          "show": [
+           "rn",
+           "bo"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the candle that breaks out of the range.",
+         "correctCandles": [
+          10
+         ]
+        }
+       }
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Zoom out to name the trend",
+       "body": "A market can be in an uptrend on the daily chart and in a pullback on the 1-hour chart. Always say which time frame you mean."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "A trend is a description, not a promise",
+       "body": "Naming a trend tells you what has been happening. It does not guarantee it will continue. Trends end, and every trade carries risk."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Uptrend: higher highs and higher lows\n- Downtrend: lower highs and lower lows\n- Range: bouncing between a ceiling and a floor\n- Always check the time frame\n\n**Try this:** open a daily chart and label the trend. Then check the 1-hour chart. Do they agree?"
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can define swing highs and swing lows, and can name an uptrend, a downtrend and a range by the pattern of highs and lows, while remembering to name the time frame.",
+      "teachingNotes": "Teach with the staircase analogy. Define swing high and swing low simply. Uptrend: higher highs and higher lows. Downtrend: lower highs and lower lows. Range: price bouncing between a ceiling and a floor, ending with a breakout, which can sometimes be false. Stress that the trend depends on the time frame, and that naming a trend only describes the past and does not guarantee the future. The challenge asks the learner to tap the breakout candle. Good check questions: What two things make an uptrend? How would you describe a market going nowhere? Why do you need to name the time frame?",
+      "keyTerms": "trend, uptrend, downtrend, range, swing high, swing low, higher high, higher low, breakout, false breakout, time frame",
+      "commonMistakes": "Calling a trend from one or two candles; mixing time frames; assuming a trend will always continue; trading every breakout without caution."
+     }
+    },
+    {
+     "key": "cf-basics-support-resistance",
+     "title": "Support and Resistance: The Floor and the Ceiling",
+     "summary": "Find the price levels where the market keeps turning, and see how a ceiling becomes a floor.",
+     "estimatedMinutes": 12,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "The market has a memory",
+       "body": "## The market has a memory\n\nThink of a bouncing ball in a room. It hits the **floor** and springs back up. It hits the **ceiling** and drops back down.\n\nMarkets behave a bit like that. Certain prices keep stopping price from going further, because many people remember them and act at the same place.\n\n- **Support** is a price level where falling price has stopped and bounced before. Think **floor**\n- **Resistance** is a price level where rising price has stopped and turned back before. Think **ceiling**\n\nWhy do they work? Buyers remember the floor and step in again. Sellers remember the ceiling and step in again. The memory feeds itself."
+      },
+      {
+       "type": "candle_chart",
+       "title": "Floor, ceiling and the big flip",
+       "caption": "Watch the ceiling turn into a floor.",
+       "description": "Made-up practice chart. Price bounces off a floor near 100 twice and is turned back by a ceiling near 106 twice. Then it breaks above 106, dips back to 106, holds, and climbs further.",
+       "chart": {
+        "candles": [
+         {
+          "o": 103,
+          "h": 104.3,
+          "l": 102.7,
+          "c": 104.0
+         },
+         {
+          "o": 104.0,
+          "h": 106.0,
+          "l": 103.7,
+          "c": 105.6
+         },
+         {
+          "o": 105.6,
+          "h": 105.9,
+          "l": 103.5,
+          "c": 103.8
+         },
+         {
+          "o": 103.8,
+          "h": 104.1,
+          "l": 101.3,
+          "c": 101.6
+         },
+         {
+          "o": 101.6,
+          "h": 101.9,
+          "l": 100.0,
+          "c": 100.2
+         },
+         {
+          "o": 100.2,
+          "h": 102.0,
+          "l": 99.9,
+          "c": 101.7
+         },
+         {
+          "o": 101.7,
+          "h": 104.2,
+          "l": 101.4,
+          "c": 103.9
+         },
+         {
+          "o": 103.9,
+          "h": 106.1,
+          "l": 103.6,
+          "c": 105.8
+         },
+         {
+          "o": 105.8,
+          "h": 106.1,
+          "l": 103.9,
+          "c": 104.2
+         },
+         {
+          "o": 104.2,
+          "h": 104.5,
+          "l": 101.5,
+          "c": 101.8
+         },
+         {
+          "o": 101.8,
+          "h": 102.1,
+          "l": 100.0,
+          "c": 100.3
+         },
+         {
+          "o": 100.3,
+          "h": 102.6,
+          "l": 100.0,
+          "c": 102.3
+         },
+         {
+          "o": 102.3,
+          "h": 104.8,
+          "l": 102.0,
+          "c": 104.5
+         },
+         {
+          "o": 104.5,
+          "h": 107.4,
+          "l": 104.2,
+          "c": 107.1
+         },
+         {
+          "o": 107.1,
+          "h": 108.4,
+          "l": 106.9,
+          "c": 108.1
+         },
+         {
+          "o": 108.1,
+          "h": 108.4,
+          "l": 106.4,
+          "c": 106.7
+         },
+         {
+          "o": 106.7,
+          "h": 107.0,
+          "l": 105.8,
+          "c": 105.9
+         },
+         {
+          "o": 105.9,
+          "h": 108.0,
+          "l": 105.6,
+          "c": 107.7
+         },
+         {
+          "o": 107.7,
+          "h": 109.5,
+          "l": 107.4,
+          "c": 109.2
+         }
+        ],
+        "annotations": [
+         {
+          "id": "sup",
+          "type": "hline",
+          "price": 100,
+          "text": "Support (floor)"
+         },
+         {
+          "id": "res",
+          "type": "hline",
+          "price": 106,
+          "text": "Resistance (ceiling)"
+         },
+         {
+          "id": "b1",
+          "type": "label",
+          "candle": 4,
+          "text": "Bounce off the floor",
+          "position": "below"
+         },
+         {
+          "id": "t1",
+          "type": "label",
+          "candle": 1,
+          "text": "Turned back",
+          "position": "above"
+         },
+         {
+          "id": "t2",
+          "type": "label",
+          "candle": 7,
+          "text": "Turned back again",
+          "position": "above"
+         },
+         {
+          "id": "bk",
+          "type": "label",
+          "candle": 13,
+          "text": "Breakout",
+          "position": "above"
+         },
+         {
+          "id": "rt",
+          "type": "label",
+          "candle": 16,
+          "text": "Old ceiling is now a floor",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Price falls to about 100 and bounces. Traders notice that price.",
+          "revealCandles": 6,
+          "show": [
+           "sup",
+           "b1"
+          ]
+         },
+         {
+          "text": "Price rises to about 106 and is turned back, twice. Now there is a ceiling too.",
+          "revealCandles": 10,
+          "show": [
+           "sup",
+           "res",
+           "b1",
+           "t1",
+           "t2"
+          ]
+         },
+         {
+          "text": "The floor holds again, and price climbs once more.",
+          "revealCandles": 12,
+          "show": [
+           "sup",
+           "res",
+           "b1",
+           "t1",
+           "t2"
+          ]
+         },
+         {
+          "text": "This time price closes above the ceiling. A breakout.",
+          "revealCandles": 15,
+          "show": [
+           "sup",
+           "res",
+           "t2",
+           "bk"
+          ]
+         },
+         {
+          "text": "Price dips back to the old ceiling, which now acts as a floor, and bounces. Resistance turned into support.",
+          "revealCandles": 19,
+          "show": [
+           "sup",
+           "res",
+           "bk",
+           "rt"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the candle that tests the old ceiling as a new floor.",
+         "correctCandles": [
+          16
+         ]
+        }
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "Zones, not razor lines",
+       "body": "## Zones, not razor lines\n\nPrice rarely stops at a perfect number. Think of support and resistance as **zones** (a thin band), not exact lines.\n\nA few ways to spot them:\n- Look for places where price **turned more than once**\n- Zoom out: levels on **daily and 4-hour charts** matter more than levels on tiny time frames\n- Watch **round numbers** (like 1.1000), which many people notice\n- Remember the flip: **broken resistance often becomes support**, and broken support often becomes resistance"
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Combine it with what you know",
+       "body": "A hammer, engulfing candle or tweezer that forms right at a support or resistance zone is a much stronger clue than one floating in empty space."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Levels break",
+       "body": "Every floor and ceiling can give way, and the more often a level is tested, the more likely it may eventually break. A level is a place to pay attention, not a guarantee."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Support is a floor where falling price has bounced before\n- Resistance is a ceiling where rising price has turned back before\n- Use zones, not exact lines, and trust the higher time frames more\n- Broken resistance often becomes support (and the reverse)\n\n**Try this:** on a daily chart, draw the two most obvious levels you can see. Mark where price turned at least twice."
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can define support and resistance, mark them as zones on a chart, explain role reversal (a broken ceiling becoming a floor), and understand that levels can break.",
+      "teachingNotes": "Use the bouncing ball in a room analogy. Support is a price level where falling price has stopped and turned up before, resistance where rising price has stopped and turned down before. Explain that levels work partly because many traders remember them. Teach zones instead of exact lines, the extra weight of levels on higher time frames, round numbers, and role reversal where broken resistance often becomes support and the reverse. Connect to patterns: a hammer, engulfing or tweezer at a key level is a stronger clue. Stress that levels can break and nothing is guaranteed. The challenge asks the learner to tap the candle that retests the old ceiling as a new floor. Good check questions: Why do levels work? What does role reversal mean? Why are zones better than exact lines?",
+      "keyTerms": "support, resistance, zone, role reversal, breakout, retest, round number, higher time frame",
+      "commonMistakes": "Drawing razor-thin lines; marking too many levels; ignoring the time frame; assuming a level can never break; trading a pattern that is not at a level."
+     }
+    },
+    {
+     "key": "cf-basics-trendlines",
+     "title": "Drawing Trendlines",
+     "summary": "Draw a simple line that follows a trend, and learn what a break of that line means.",
+     "estimatedMinutes": 11,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "A ruler on the chart",
+       "body": "## A ruler on the chart\n\nA **trendline** is a straight line that follows a trend, like laying a ruler against the market.\n\n- In an **uptrend**, draw the line **under the dips** (the swing lows). It acts like a sloping floor\n- In a **downtrend**, draw the line **over the peaks** (the swing highs). It acts like a sloping ceiling\n\n**The rules of a good trendline:**\n- You need **at least two touches** to draw it\n- A **third touch** shows the market respects it\n- Be consistent: connect wicks to wicks, or bodies to bodies, not a mix\n- Never force it. If you have to bend the line to make it fit, there is no line"
+      },
+      {
+       "type": "candle_chart",
+       "title": "Draw an uptrend line",
+       "caption": "Two touches draw it. A third confirms it. A close below it is a warning.",
+       "description": "Made-up practice chart. Price climbs in a steady staircase. A rising line connects the lows of the first and second dips, price touches it a third time, and finally a large bearish candle closes well below the line.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100.0,
+          "h": 100.3,
+          "l": 98.0,
+          "c": 98.9
+         },
+         {
+          "o": 98.9,
+          "h": 101.6,
+          "l": 98.8,
+          "c": 101.3
+         },
+         {
+          "o": 101.3,
+          "h": 101.6,
+          "l": 99.4,
+          "c": 100.3
+         },
+         {
+          "o": 100.3,
+          "h": 103.0,
+          "l": 100.2,
+          "c": 102.7
+         },
+         {
+          "o": 102.7,
+          "h": 103.0,
+          "l": 100.8,
+          "c": 101.7
+         },
+         {
+          "o": 101.7,
+          "h": 104.4,
+          "l": 101.6,
+          "c": 104.1
+         },
+         {
+          "o": 104.1,
+          "h": 104.4,
+          "l": 102.2,
+          "c": 103.1
+         },
+         {
+          "o": 103.1,
+          "h": 105.8,
+          "l": 103.0,
+          "c": 105.5
+         },
+         {
+          "o": 105.5,
+          "h": 105.8,
+          "l": 103.6,
+          "c": 104.5
+         },
+         {
+          "o": 104.5,
+          "h": 107.2,
+          "l": 104.4,
+          "c": 106.9
+         },
+         {
+          "o": 106.9,
+          "h": 107.1,
+          "l": 103.0,
+          "c": 103.3
+         }
+        ],
+        "annotations": [
+         {
+          "id": "tl",
+          "type": "trendline",
+          "fromCandle": 0,
+          "fromPrice": 98.0,
+          "toCandle": 8,
+          "toPrice": 103.6,
+          "text": "Support trendline"
+         },
+         {
+          "id": "l1",
+          "type": "label",
+          "candle": 0,
+          "text": "Low 1",
+          "position": "below"
+         },
+         {
+          "id": "l2",
+          "type": "label",
+          "candle": 2,
+          "text": "Low 2",
+          "position": "below"
+         },
+         {
+          "id": "l3",
+          "type": "label",
+          "candle": 4,
+          "text": "Third touch: it holds",
+          "position": "below"
+         },
+         {
+          "id": "brk",
+          "type": "label",
+          "candle": 10,
+          "text": "Closes below the line",
+          "position": "below"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Two dips make two lows. Connect them with a straight line.",
+          "revealCandles": 3,
+          "show": [
+           "l1",
+           "l2",
+           "tl"
+          ]
+         },
+         {
+          "text": "Price returns to the line and bounces. The third touch tells us traders respect this line.",
+          "revealCandles": 6,
+          "show": [
+           "l1",
+           "l2",
+           "l3",
+           "tl"
+          ]
+         },
+         {
+          "text": "The staircase continues for a while. The line keeps acting as a rising floor.",
+          "revealCandles": 10,
+          "show": [
+           "tl",
+           "l3"
+          ]
+         },
+         {
+          "text": "Finally a large bearish candle closes below the line. The trend is under pressure, which is a warning.",
+          "revealCandles": 11,
+          "show": [
+           "tl",
+           "brk"
+          ]
+         }
+        ],
+        "challenge": {
+         "prompt": "Tap the candle that closes below the trendline.",
+         "correctCandles": [
+          10
+         ]
+        }
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "What a break means",
+       "body": "## What a break means\n\nWhen price closes clearly beyond a trendline, the old pattern may be **changing**. But treat it as a **warning, not a signal**.\n\nAfter a break, price might:\n- Reverse and start a new trend\n- Move sideways in a range\n- Snap back and resume the old trend\n\n**Steepness matters:** a very steep line is easy to break. A gentle, long-lasting line is usually more meaningful. If a line breaks, you can redraw it. Charts are living things."
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Use trendlines with levels",
+       "body": "A trendline that meets a support level, with a hammer or engulfing candle forming right there, stacks evidence. That is the kind of picture careful traders look for."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Do not draw lines to fit your hopes",
+       "body": "It is tempting to draw the line that agrees with what you want to happen. Draw the line the chart shows, not the one you wish for."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Uptrend line goes under the lows. Downtrend line goes over the highs\n- Two touches draw it, a third confirms it\n- A close beyond it is a warning, not a signal\n- Steep lines break easily\n\n**Try this:** draw one trendline on a daily chart, then check how many times price respected it."
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner can draw an uptrend line under swing lows and a downtrend line over swing highs, knows the two-touch and third-touch rule, and understands a trendline break is a warning, not a signal.",
+      "teachingNotes": "Use the ruler analogy. In an uptrend draw the line under swing lows, in a downtrend over swing highs. Two touches draw the line and a third touch confirms that the market respects it. Be consistent about wicks versus bodies, and never force a line. A close clearly beyond the line is a warning that the trend may be changing, not a trade signal: price might reverse, range or snap back. Steep lines break easily, and gentle long-lasting lines are more meaningful. Combine trendlines with support and resistance and with candle patterns. Never promise outcomes. The challenge asks the learner to tap the candle that closes below the line. Good check questions: How many touches draw a trendline? Does a break guarantee a reversal?",
+      "keyTerms": "trendline, touch, swing low, swing high, break, steepness, confirmation, redraw",
+      "commonMistakes": "Forcing a line to fit; drawing too steep a line; treating a break as a guaranteed reversal; mixing wicks and bodies; drawing the line you hope for."
+     }
+    },
+    {
+     "key": "cf-basics-first-chart",
+     "title": "Your First Chart Setup",
+     "summary": "Set up a clean practice chart and build a simple daily routine without risking a kwacha.",
+     "estimatedMinutes": 10,
+     "isFreePreview": true,
+     "blocks": [
+      {
+       "type": "rich_text",
+       "title": "Start in the practice room",
+       "body": "## Start in the practice room\n\nPilots train in simulators before they fly. You should train on a **demo account** before you risk real money.\n\nA demo account uses **practice money** and real market prices. Many free charting and trading platforms offer one. It costs nothing, so mistakes cost nothing.\n\n- Open a demo account with a **well-known, regulated** provider\n- Never pay anyone to \"unlock\" a demo account\n- Never share passwords or send money to a person who promises profits"
+      },
+      {
+       "type": "candle_chart",
+       "title": "A clean chart in three steps",
+       "caption": "Clean first, then levels, then the last candles.",
+       "description": "Made-up practice chart. Ten candles with a floor near 100 and a ceiling near 105. The last candle is marked for reading.",
+       "chart": {
+        "candles": [
+         {
+          "o": 100,
+          "h": 101.3,
+          "l": 99.7,
+          "c": 101.0
+         },
+         {
+          "o": 101.0,
+          "h": 102.7,
+          "l": 100.7,
+          "c": 102.4
+         },
+         {
+          "o": 102.4,
+          "h": 102.7,
+          "l": 100.9,
+          "c": 101.2
+         },
+         {
+          "o": 101.2,
+          "h": 101.5,
+          "l": 99.9,
+          "c": 100.2
+         },
+         {
+          "o": 100.2,
+          "h": 101.8,
+          "l": 99.9,
+          "c": 101.5
+         },
+         {
+          "o": 101.5,
+          "h": 103.4,
+          "l": 101.2,
+          "c": 103.1
+         },
+         {
+          "o": 103.1,
+          "h": 103.4,
+          "l": 101.7,
+          "c": 102.0
+         },
+         {
+          "o": 102.0,
+          "h": 103.5,
+          "l": 101.7,
+          "c": 103.2
+         },
+         {
+          "o": 103.2,
+          "h": 104.9,
+          "l": 102.9,
+          "c": 104.6
+         },
+         {
+          "o": 104.6,
+          "h": 104.9,
+          "l": 103.4,
+          "c": 103.7
+         }
+        ],
+        "annotations": [
+         {
+          "id": "sf",
+          "type": "hline",
+          "price": 100,
+          "text": "Floor"
+         },
+         {
+          "id": "rf",
+          "type": "hline",
+          "price": 105.2,
+          "text": "Ceiling"
+         },
+         {
+          "id": "lastc",
+          "type": "label",
+          "candle": 9,
+          "text": "Read me last",
+          "position": "above"
+         }
+        ],
+        "steps": [
+         {
+          "text": "Start clean: candlestick chart, daily or 4-hour time frame, and no extra tools yet.",
+          "revealCandles": 10,
+          "show": []
+         },
+         {
+          "text": "Mark the obvious floor first. Only levels you can see clearly.",
+          "revealCandles": 10,
+          "show": [
+           "sf"
+          ]
+         },
+         {
+          "text": "Then the obvious ceiling. Two levels are enough to start.",
+          "revealCandles": 10,
+          "show": [
+           "sf",
+           "rf"
+          ]
+         },
+         {
+          "text": "Finally read the latest candles using the five questions: where, what before, who is winning, next candle, my risk.",
+          "revealCandles": 10,
+          "show": [
+           "sf",
+           "rf",
+           "lastc"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "type": "rich_text",
+       "title": "Your daily 10-minute routine",
+       "body": "## Your daily 10-minute routine\n\nSkill grows with **small, regular practice**. Try this every day:\n\n- **Open one chart** (the daily or 4-hour time frame)\n- **Name the trend:** up, down or sideways\n- **Mark two levels:** the nearest floor and ceiling\n- **Find the latest pattern:** any candle or pair you recognise\n- **Write one line** in your chart journal: the date, what you saw, and what happened next\n\nAfter a month, you will have 30 small lessons from the market itself."
+      },
+      {
+       "type": "callout",
+       "variant": "tip",
+       "title": "Keep it simple at first",
+       "body": "Beginners often add many tools and indicators and get confused. Candles, trend and two levels already give you plenty to read."
+      },
+      {
+       "type": "callout",
+       "variant": "warning",
+       "title": "Mobile data and scams",
+       "body": "Charts do not need much data, but be careful on public Wi-Fi. Never log in to a trading account on a shared device or open links from strangers."
+      },
+      {
+       "type": "rich_text",
+       "title": "Quick recap",
+       "body": "## Quick recap\n- Practise on a demo account first\n- Keep your chart clean: candles, trend, two levels\n- Use the five questions on the latest candles\n- Do a 10-minute routine and keep a short journal\n\n**Try this:** open your demo account today and complete the routine once. Write your first journal line."
+      },
+      {
+       "type": "callout",
+       "variant": "story",
+       "title": "Module 4 complete",
+       "body": "You can now read candles, name the trend and mark the floor and ceiling. The next and most important module: how to protect your money when you start to practise trades."
+      }
+     ],
+     "aiNotes": {
+      "objectives": "The learner knows to practise on a demo account, can set up a clean candlestick chart, and can follow a simple 10-minute daily routine with a short journal.",
+      "teachingNotes": "Practical, encouraging lesson. Use the pilot simulator analogy for the demo account. Explain that a demo account uses practice money with real prices and that learners should use a well-known regulated provider, never pay to unlock a demo, and never share passwords or send money to people promising profits. Teach the clean chart: candlestick chart type, a daily or 4-hour time frame, no clutter, then the two most obvious levels, then reading the latest candles with the five questions (where, what before, who is winning, next candle, my risk). Teach the 10-minute routine and a one-line chart journal. Do not recommend any specific broker. If asked, say to check that a provider is properly regulated in its home country and to be cautious of guarantees. Good check questions: Why use a demo account? What are the steps of the routine?",
+      "keyTerms": "demo account, clean chart, candlestick chart, time frame, routine, journal, regulation, scam",
+      "commonMistakes": "Skipping the demo account; adding too many tools; paying strangers; sharing passwords; trying to trade real money before practising."
+     }
+    }
+   ]
+  }
+ ]
+}

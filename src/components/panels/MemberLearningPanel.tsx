@@ -661,7 +661,11 @@ export function MemberLearningPanel({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        {course.hasFullAccess || !subscriptionsEnforced ? (
+                        {course.hasFullAccess ||
+                        !subscriptionsEnforced ||
+                        (course.totalLessons > 0 &&
+                          course.freePreviewCount === course.totalLessons &&
+                          course.hasPreviewAccess) ? (
                           <button
                             type="button"
                             onClick={() => openCourse(course.id)}
@@ -736,7 +740,9 @@ export function MemberLearningPanel({
                   <Award className="w-4 h-4" />
                   Download Certificate (PDF)
                 </button>
-              ) : subscriptionsEnforced && courseDetail.entitlement.isExpiredOrBlocked ? (
+              ) : subscriptionsEnforced &&
+                courseDetail.entitlement.isExpiredOrBlocked &&
+                courseDetail.modules.some((m) => m.lessons.some((l) => !l.hasAccess)) ? (
                 <button
                   type="button"
                   onClick={() => onNavigate?.('pricing')}
