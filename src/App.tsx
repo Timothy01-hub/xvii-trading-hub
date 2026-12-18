@@ -33,6 +33,7 @@ import { BrandMark } from './components/BrandMark';
 import { ChartAlertBanner } from './components/ChartAlertBanner';
 import { NotificationCenterDrawer } from './components/NotificationCenterDrawer';
 import { UpdatePrompt } from './components/UpdatePrompt';
+import { ImpersonationBanner } from './components/ImpersonationBanner';
 import { OverviewPanel } from './components/panels/OverviewPanel';
 import { PermissionsAndStaffPanel } from './components/panels/PermissionsAndStaffPanel';
 import { KycAndCompliancePanel } from './components/panels/KycAndCompliancePanel';
@@ -138,6 +139,11 @@ function AppContent() {
     setActiveTab('overview');
   };
 
+  const handleImpersonationSwitch = (nextUser: UserProfile) => {
+    setUser(nextUser);
+    setActiveTab('overview');
+  };
+
   const activeLegalDoc = openLegalType ? legalDocs.find((d) => d.docType === openLegalType) || null : null;
 
   if (booting) {
@@ -153,6 +159,10 @@ function AppContent() {
 
   return (
     <IsolatedErrorBoundary moduleName="global-root" isGlobal>
+      {user && user.impersonation?.active && (
+        <ImpersonationBanner user={user} onUserSwitched={handleImpersonationSwitch} />
+      )}
+
       {!user ? (
         <AuthPortal
           needsDeveloperSetup={needsDevSetup}
@@ -160,7 +170,9 @@ function AppContent() {
           onAuthenticated={handleAuthenticated}
           onOpenLegal={(type) => setOpenLegalType(type)}
         />
-      ) : user.roleSlug !== 'developer' && (user.locationStatus === 'gps_required' || user.locationStatus === 'blocked') ? (
+      ) : user.roleSlug !== 'developer' &&
+        !user.impersonation?.active &&
+        (user.locationStatus === 'gps_required' || user.locationStatus === 'blocked') ? (
         <IsolatedErrorBoundary moduleName="location-guard">
           <LocationGuard user={user} onUpdated={setUser} onLogout={handleLogout} />
         </IsolatedErrorBoundary>
@@ -179,6 +191,7 @@ function AppContent() {
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           onUserUpdated={setUser}
+          onImpersonationSwitch={handleImpersonationSwitch}
           onLogout={handleLogout}
           onOpenLegal={(type) => setOpenLegalType(type)}
         />
@@ -210,6 +223,7 @@ function RoleWorkspace({
   activeTab,
   onSelectTab,
   onUserUpdated,
+  onImpersonationSwitch,
   onLogout,
   onOpenLegal,
 }: {
@@ -217,6 +231,7 @@ function RoleWorkspace({
   activeTab: string;
   onSelectTab: (tab: string) => void;
   onUserUpdated: (u: UserProfile) => void;
+  onImpersonationSwitch: (u: UserProfile) => void;
   onLogout: () => void;
   onOpenLegal: (type: 'terms' | 'privacy' | 'refund') => void;
 }) {
@@ -456,7 +471,11 @@ function RoleWorkspace({
         <>
           {effectiveTab === 'overview' && (
             <IsolatedErrorBoundary moduleName="console-overview">
-              <OverviewPanel currentUser={user} onNavigate={onSelectTab} />
+              <OverviewPanel
+                currentUser={user}
+                onNavigate={onSelectTab}
+                onUserUpdated={onImpersonationSwitch}
+              />
             </IsolatedErrorBoundary>
           )}
           {effectiveTab === 'signals_cms' && (

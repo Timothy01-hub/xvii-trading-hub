@@ -42,6 +42,14 @@ import {
   getSubscriptionSwitchState,
   setSubscriptionsEnforced,
 } from './subscription-switch.ts';
+import {
+  clearSessionImpersonation,
+  getActiveImpersonation,
+  listImpersonationTargets,
+  startImpersonation,
+  stopImpersonation,
+  type ImpersonationSummary,
+} from './impersonation.ts';
 
 interface AuthedRequest extends Request {
   authUser?: {
@@ -50,10 +58,17 @@ interface AuthedRequest extends Request {
     roleSlug: string;
     roleName: string;
     permissions: string[];
+    realUserId?: string;
+    realRoleSlug?: string;
+    impersonation?: ImpersonationSummary | null;
   };
 }
 
-function hydrateUserProfile(userId: string, sessionId?: string) {
+function hydrateUserProfile(
+  userId: string,
+  sessionId?: string,
+  impersonation: ImpersonationSummary | null = null
+) {
   const user = db
     .prepare(
       `SELECT ua.id, ua.full_name, ua.phone_number, ua.google_email, ua.nrc_number,
@@ -246,6 +261,7 @@ function hydrateUserProfile(userId: string, sessionId?: string) {
     locationStatus,
     locationReason,
     lastLocationCheckId,
+    impersonation,
   };
 }
 
@@ -272,13 +288,38 @@ function getBearerUser(req: AuthedRequest) {
 
   db.prepare(`UPDATE user_sessions SET last_seen_at = datetime('now') WHERE id = ?`).run(sess.id);
 
-  const { roleSlug, roleName, permissions } = getUserRoleAndPermissions(sess.user_id);
+  const realRole = getUserRoleAndPermissions(sess.user_id);
+  if (realRole.roleSlug === 'developer') {
+    const imp = getActiveImpersonation(sess.id, sess.user_id);
+    if (imp) {
+      return {
+        id: imp.targetUserId,
+        sessionId: sess.id,
+        roleSlug: imp.targetRoleSlug,
+        roleName: imp.targetRoleName,
+        permissions: imp.targetPermissions,
+        realUserId: sess.user_id,
+        realRoleSlug: 'developer',
+        impersonation: {
+          active: true as const,
+          actorUserId: imp.actorUserId,
+          actorName: imp.actorName,
+          startedAt: imp.startedAt,
+          expiresAt: imp.expiresAt,
+        },
+      };
+    }
+  }
+
   return {
     id: sess.user_id,
     sessionId: sess.id,
-    roleSlug,
-    roleName,
-    permissions,
+    roleSlug: realRole.roleSlug,
+    roleName: realRole.roleName,
+    permissions: realRole.permissions,
+    realUserId: sess.user_id,
+    realRoleSlug: realRole.roleSlug,
+    impersonation: null,
   };
 }
 
@@ -957,13 +998,19 @@ export function createFoundationRouter(): Router {
 
   router.post('/auth/logout', requireAuth, (req: AuthedRequest, res: Response) => {
     const ctx = extractClientContext(req);
+    const realActorId = req.authUser!.realUserId || req.authUser!.id;
+    clearSessionImpersonation(req.authUser!.sessionId);
     db.prepare(`UPDATE user_sessions SET revoked_at = datetime('now') WHERE id = ?`).run(req.authUser!.sessionId);
-    logActivity(req.authUser!.id, 'user_logout', 'auth', {}, ctx.ip, ctx.deviceFingerprint);
+    logActivity(realActorId, 'user_logout', 'auth', {}, ctx.ip, ctx.deviceFingerprint);
     res.json({ ok: true });
   });
 
   router.get('/auth/me', requireAuth, (req: AuthedRequest, res: Response) => {
-    const profile = hydrateUserProfile(req.authUser!.id, req.authUser!.sessionId);
+    const profile = hydrateUserProfile(
+      req.authUser!.id,
+      req.authUser!.sessionId,
+      req.authUser!.impersonation ?? null
+    );
     if (!profile) {
       res.status(404).json({ error: 'Account not found.' });
       return;
@@ -981,8 +1028,14 @@ export function createFoundationRouter(): Router {
     const isMockLocation = Boolean(req.body?.isMockLocation);
     const permissionRefused = Boolean(req.body?.permissionRefused);
 
-    if (req.authUser!.roleSlug === 'developer') {
-      res.json({ user: hydrateUserProfile(req.authUser!.id, req.authUser!.sessionId) });
+    if (req.authUser!.roleSlug === 'developer' || req.authUser!.realRoleSlug === 'developer') {
+      res.json({
+        user: hydrateUserProfile(
+          req.authUser!.id,
+          req.authUser!.sessionId,
+          req.authUser!.impersonation ?? null
+        ),
+      });
       return;
     }
 
@@ -2432,6 +2485,96 @@ export function createFoundationRouter(): Router {
     });
 
     res.json(result.current);
+  });
+
+  // --------------------------------------------------------------------------
+  // DEVELOPER-ONLY VIEW AS (IMPERSONATION)
+  // --------------------------------------------------------------------------
+  const requireRealDeveloper = (req: AuthedRequest, res: Response, alertTitle: string): string | null => {
+    const realRole = req.authUser!.realRoleSlug ?? req.authUser!.roleSlug;
+    const realUserId = req.authUser!.realUserId ?? req.authUser!.id;
+    if (realRole !== 'developer') {
+      const ctx = extractClientContext(req);
+      recordAttackAndMaybeBlock({
+        ipAddress: ctx.ip,
+        deviceFingerprint: ctx.deviceFingerprint,
+        userAgent: ctx.userAgent,
+        endpoint: req.originalUrl,
+        method: req.method,
+        ruleTriggered: 'privilege_escalation',
+        severity: 'critical',
+        payloadSummary: { actorId: req.authUser!.id, roleSlug: req.authUser!.roleSlug },
+        alertTitle,
+      });
+      res.status(403).json({ error: 'Only the Developer can use View As.' });
+      return null;
+    }
+    return realUserId;
+  };
+
+  router.get('/dev/impersonate/targets', requireAuth, (req: AuthedRequest, res: Response) => {
+    const realUserId = requireRealDeveloper(req, res, 'Non-developer attempted to list View As targets');
+    if (!realUserId) return;
+    res.json({ targets: listImpersonationTargets() });
+  });
+
+  router.post('/dev/impersonate/start', requireAuth, (req: AuthedRequest, res: Response) => {
+    const realUserId = requireRealDeveloper(req, res, 'Non-developer attempted to start View As session');
+    if (!realUserId) return;
+
+    const ctx = extractClientContext(req);
+    const targetUserId = typeof req.body?.targetUserId === 'string' ? req.body.targetUserId : '';
+    const reason = typeof req.body?.reason === 'string' ? sanitizeText(req.body.reason, 240) : undefined;
+
+    const result = startImpersonation({
+      sessionId: req.authUser!.sessionId,
+      actorUserId: realUserId,
+      targetUserId,
+      ipAddress: ctx.ip,
+      reason,
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    const summary: ImpersonationSummary = {
+      active: true,
+      actorUserId: result.impersonation.actorUserId,
+      actorName: result.impersonation.actorName,
+      startedAt: result.impersonation.startedAt,
+      expiresAt: result.impersonation.expiresAt,
+    };
+
+    const profile = hydrateUserProfile(result.impersonation.targetUserId, req.authUser!.sessionId, summary);
+    if (!profile) {
+      clearSessionImpersonation(req.authUser!.sessionId);
+      res.status(404).json({ error: 'Selected account was not found.' });
+      return;
+    }
+
+    res.json({ user: profile });
+  });
+
+  router.post('/dev/impersonate/stop', requireAuth, (req: AuthedRequest, res: Response) => {
+    const realUserId = requireRealDeveloper(req, res, 'Non-developer attempted to stop View As session');
+    if (!realUserId) return;
+
+    const ctx = extractClientContext(req);
+    stopImpersonation({
+      sessionId: req.authUser!.sessionId,
+      actorUserId: realUserId,
+      ipAddress: ctx.ip,
+    });
+
+    const profile = hydrateUserProfile(realUserId, req.authUser!.sessionId, null);
+    if (!profile) {
+      res.status(404).json({ error: 'Developer account not found.' });
+      return;
+    }
+
+    res.json({ user: profile });
   });
 
   router.put('/profile/theme', requireAuth, async (req: AuthedRequest, res: Response) => {

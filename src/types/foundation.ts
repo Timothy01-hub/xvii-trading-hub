@@ -37,6 +37,30 @@ export interface SubscriptionSummary {
   featureFlags: Record<string, boolean | number | string>;
 }
 
+export interface ImpersonationInfo {
+  active: true;
+  actorUserId: string;
+  actorName: string;
+  startedAt: string;
+  expiresAt: string;
+}
+
+export interface ImpersonationTarget {
+  id: string;
+  fullName: string;
+  googleEmail: string;
+  roleSlug: 'admin' | 'staff' | 'member';
+  roleName: string;
+  accountStatus: string;
+  hasConsent: boolean;
+  kycStatus: KycStatus;
+  membershipStatus: string | null;
+  subscriptionStatus: string | null;
+  planName: string | null;
+  permissionsCount: number;
+  permissions: string[];
+}
+
 export interface UserProfile {
   id: string;
   roleSlug: RoleSlug;
@@ -71,6 +95,7 @@ export interface UserProfile {
   locationStatus: 'allowed' | 'blocked' | 'gps_required' | 'pending';
   locationReason?: string | null;
   lastLocationCheckId?: string | null;
+  impersonation?: ImpersonationInfo | null;
 }
 
 export interface LegalDocument {

@@ -144,6 +144,14 @@ export function initDatabase(): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS developer_impersonations (
+      session_id TEXT PRIMARY KEY REFERENCES user_sessions(id) ON DELETE CASCADE,
+      actor_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      target_user_id TEXT NOT NULL REFERENCES user_accounts(id) ON DELETE CASCADE,
+      started_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS legal_documents (
       id TEXT PRIMARY KEY,
       doc_type TEXT NOT NULL CHECK (doc_type IN ('terms', 'privacy', 'refund')),

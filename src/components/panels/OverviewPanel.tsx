@@ -3,10 +3,12 @@ import { Shield, Users, FileCheck2, AlertTriangle, Lock, Unlock } from 'lucide-r
 import { apiFetch, createIdempotencyKey } from '../../lib/api';
 import type { UserProfile } from '../../types/foundation';
 import { CourseImportPanel } from './CourseImportPanel';
+import { ImpersonationPanel } from './ImpersonationPanel';
 
 interface OverviewPanelProps {
   currentUser: UserProfile;
   onNavigate: (tab: string) => void;
+  onUserUpdated?: (user: UserProfile) => void;
 }
 
 interface SubscriptionSwitchStatus {
@@ -16,7 +18,7 @@ interface SubscriptionSwitchStatus {
   updatedAt?: string | null;
 }
 
-export function OverviewPanel({ currentUser, onNavigate }: OverviewPanelProps) {
+export function OverviewPanel({ currentUser, onNavigate, onUserUpdated }: OverviewPanelProps) {
   const isDev = currentUser.roleSlug === 'developer';
   const [counts, setCounts] = useState({
     users: 0,
@@ -224,6 +226,10 @@ export function OverviewPanel({ currentUser, onNavigate }: OverviewPanelProps) {
             </div>
           )}
         </section>
+      )}
+
+      {isDev && !currentUser.impersonation?.active && onUserUpdated && (
+        <ImpersonationPanel onImpersonated={onUserUpdated} />
       )}
 
       {isDev && <CourseImportPanel onNavigate={onNavigate} />}
