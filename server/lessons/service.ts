@@ -202,9 +202,19 @@ export function checkLessonAccess(params: {
 
 export interface LessonTutorBlock {
   id?: string;
-  type: 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz' | string;
+  type: 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz' | 'callout' | 'candle_chart' | string;
   title?: string;
   body?: string;
+  variant?: string;
+  caption?: string;
+  description?: string;
+  chart?: {
+    steps?: Array<{
+      text?: string;
+      revealCandles?: number;
+      show?: string[];
+    }>;
+  };
 }
 
 export interface LessonTutorSource {

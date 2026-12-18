@@ -27,6 +27,11 @@ import {
 } from './service.ts';
 import { areSubscriptionsEnforced } from '../subscription-switch.ts';
 import { enqueueNotificationsForUsers, resolveAudienceUserIds } from '../notifications/service.ts';
+import {
+  type CalloutVariant,
+  type CandleChartSpec,
+  validateLessonBlocksForSave,
+} from './candle-chart.ts';
 
 export interface AuthedLessonRequest extends Request {
   authUser?: {
@@ -47,7 +52,7 @@ interface LessonRouterDeps {
 
 interface LessonBlock {
   id: string;
-  type: 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz';
+  type: 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz' | 'callout' | 'candle_chart';
   title?: string;
   body?: string;
   url?: string;
@@ -56,6 +61,8 @@ interface LessonBlock {
   quizId?: string;
   caption?: string;
   alt?: string;
+  variant?: CalloutVariant;
+  chart?: CandleChartSpec;
 }
 
 function slugify(input: string): string {
@@ -1744,7 +1751,13 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
       const title = sanitizeText(req.body?.title, 140);
       const summary = sanitizeText(req.body?.summary, 400);
       const estimatedMinutes = Math.max(1, Math.round(Number(req.body?.estimatedMinutes || 10)));
-      const blocks = Array.isArray(req.body?.blocks) ? req.body.blocks : [];
+      const rawBlocks = req.body?.blocks === undefined ? [] : req.body.blocks;
+      const blocksCheck = validateLessonBlocksForSave(rawBlocks);
+      if (blocksCheck.ok === false) {
+        res.status(400).json({ error: blocksCheck.error });
+        return;
+      }
+      const blocks = blocksCheck.blocks;
       const isTradingRelated = req.body?.isTradingRelated !== false;
 
       if (!courseId || !moduleId || !title) {
@@ -1821,7 +1834,15 @@ export function createLessonsRouter(deps: LessonRouterDeps): Router {
       const title = sanitizeText(req.body?.title ?? existing.title, 140);
       const summary = sanitizeText(req.body?.summary ?? existing.summary, 400);
       const estimatedMinutes = Math.max(1, Math.round(Number(req.body?.estimatedMinutes ?? existing.estimated_minutes)));
-      const blocks = Array.isArray(req.body?.blocks) ? req.body.blocks : safeJsonParse<LessonBlock[]>(existing.blocks, []);
+      let blocks: unknown = safeJsonParse<LessonBlock[]>(existing.blocks, []);
+      if (req.body?.blocks !== undefined) {
+        const blocksCheck = validateLessonBlocksForSave(req.body.blocks);
+        if (blocksCheck.ok === false) {
+          res.status(400).json({ error: blocksCheck.error });
+          return;
+        }
+        blocks = blocksCheck.blocks;
+      }
       const isTradingRelated =
         req.body?.isTradingRelated !== undefined ? Boolean(req.body.isTradingRelated) : Boolean(existing.is_trading_related);
       const customFields =

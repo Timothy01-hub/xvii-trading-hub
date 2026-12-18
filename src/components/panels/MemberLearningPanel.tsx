@@ -25,6 +25,8 @@ import { StudyHelperPanel } from './StudyHelperPanel';
 import { RichTextBlocks } from '../RichTextBlocks';
 import { CertificatePrintModal } from '../CertificatePrintModal';
 import { LessonTutorCard } from '../LessonTutorCard';
+import { CalloutBlock } from '../CalloutBlock';
+import { CandleChartBlock } from '../CandleChartBlock';
 import type {
   CatalogueCourseItem,
   CourseCertificateRecord,
@@ -919,6 +921,29 @@ export function MemberLearningPanel({
                     )}
                     <RichTextBlocks content={block.body || ''} />
                   </section>
+                );
+              }
+
+              if (block.type === 'callout') {
+                return (
+                  <CalloutBlock
+                    key={block.id}
+                    variant={block.variant}
+                    title={block.title}
+                    body={block.body}
+                  />
+                );
+              }
+
+              if (block.type === 'candle_chart') {
+                return (
+                  <CandleChartBlock
+                    key={block.id}
+                    title={block.title}
+                    caption={block.caption}
+                    description={block.description}
+                    chart={block.chart}
+                  />
                 );
               }
 

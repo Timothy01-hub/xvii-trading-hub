@@ -410,8 +410,92 @@ export interface ErrorLogEntry {
 // ----------------------------------------------------------------------------
 export type CourseLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 export type ContentStatus = 'draft' | 'scheduled' | 'published' | 'archived';
-export type LessonBlockType = 'rich_text' | 'image' | 'video' | 'pdf' | 'external_link' | 'quiz';
+export type LessonBlockType =
+  | 'rich_text'
+  | 'image'
+  | 'video'
+  | 'pdf'
+  | 'external_link'
+  | 'quiz'
+  | 'callout'
+  | 'candle_chart';
 export type QuizQuestionType = 'multiple_choice' | 'true_false' | 'multiple_answer';
+
+export type CalloutVariant = 'tip' | 'warning' | 'story' | 'remember';
+
+export interface CandleDatum {
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+export interface LabelAnnotation {
+  id: string;
+  type: 'label';
+  candle: number;
+  text: string;
+  position: 'above' | 'below';
+  anchor?: string;
+}
+
+export interface HighlightAnnotation {
+  id: string;
+  type: 'highlight';
+  from: number;
+  to: number;
+}
+
+export interface HLineAnnotation {
+  id: string;
+  type: 'hline';
+  price: number;
+  text?: string;
+}
+
+export interface TrendlineAnnotation {
+  id: string;
+  type: 'trendline';
+  fromCandle: number;
+  fromPrice: number;
+  toCandle: number;
+  toPrice: number;
+  text?: string;
+}
+
+export interface ArrowAnnotation {
+  id: string;
+  type: 'arrow';
+  candle: number;
+  price: number;
+  direction: 'up' | 'down';
+  text?: string;
+}
+
+export type ChartAnnotation =
+  | LabelAnnotation
+  | HighlightAnnotation
+  | HLineAnnotation
+  | TrendlineAnnotation
+  | ArrowAnnotation;
+
+export interface ChartStep {
+  text: string;
+  revealCandles: number;
+  show: string[];
+}
+
+export interface ChartChallenge {
+  prompt: string;
+  correctCandles: number[];
+}
+
+export interface CandleChartSpec {
+  candles: CandleDatum[];
+  annotations?: ChartAnnotation[];
+  steps?: ChartStep[];
+  challenge?: ChartChallenge;
+}
 
 export interface LessonCategoryRecord {
   id: string;
@@ -441,6 +525,8 @@ export interface LessonBlockItem {
   quizId?: string;
   caption?: string;
   alt?: string;
+  variant?: CalloutVariant;
+  chart?: CandleChartSpec;
   // Runtime hydrated signed media properties
   signedUrl?: string;
   expiresAt?: string;

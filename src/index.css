@@ -111,6 +111,29 @@
   }
 }
 
+@keyframes xviiChartElementIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chart-step-enter {
+  animation: xviiChartElementIn 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-step-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 /* Moving faint watermark over protected lesson video */
 @keyframes xviiWatermarkDrift {
   0% {

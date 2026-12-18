@@ -24,12 +24,17 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import { CANDLE_CHART_PRESETS } from '../../lib/candlePresets';
 import { RichTextBlocks } from '../RichTextBlocks';
+import { CalloutBlock } from '../CalloutBlock';
+import { CandleChartBlock } from '../CandleChartBlock';
 import type {
   AdminCourseDetailResponse,
   AdminCourseListItem,
   AdminLessonQuizQuestion,
   AdminLessonRecord,
+  CalloutVariant,
+  CandleChartSpec,
   ContentReportRecord,
   ContentStatus,
   CourseLevel,
@@ -141,6 +146,11 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [previewMemberOpen, setPreviewMemberOpen] = useState(false);
   const [reportResolution, setReportResolution] = useState<Record<string, string>>({});
+  const [chartJsonDrafts, setChartJsonDrafts] = useState<Record<string, string>>({});
+  const [chartJsonErrors, setChartJsonErrors] = useState<Record<string, string>>({});
+  const [selectedPresetByBlock, setSelectedPresetByBlock] = useState<Record<string, string>>({});
+  const [inlineChartPreview, setInlineChartPreview] = useState<Record<string, boolean>>({});
+  const [advancedChartJsonOpen, setAdvancedChartJsonOpen] = useState<Record<string, boolean>>({});
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -352,6 +362,26 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
     setAiNotesUpdatedAt(null);
     setAiNotesSuccess(null);
     setAiNotesError(null);
+
+    const activeBlocks = (draftRaw ? (() => {
+      try {
+        return (JSON.parse(draftRaw) as { blocks?: LessonBlockItem[] }).blocks || lesson.blocks;
+      } catch {
+        return lesson.blocks;
+      }
+    })() : lesson.blocks);
+    const initialDrafts: Record<string, string> = {};
+    for (const blk of activeBlocks) {
+      if (blk.type === 'candle_chart') {
+        initialDrafts[blk.id] = JSON.stringify(blk.chart || CANDLE_CHART_PRESETS[0].chart, null, 2);
+      }
+    }
+    setChartJsonDrafts(initialDrafts);
+    setChartJsonErrors({});
+    setSelectedPresetByBlock({});
+    setInlineChartPreview({});
+    setAdvancedChartJsonOpen({});
+
     if (canEdit) {
       void loadLessonAiNotes(lesson.id);
     }
@@ -621,6 +651,13 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
         throw new Error('Lesson Custom Fields must be valid JSON.');
       }
 
+      const invalidChartBlock = lBlocks.find((b) => b.type === 'candle_chart' && Boolean(chartJsonErrors[b.id]));
+      if (invalidChartBlock) {
+        throw new Error(
+          `Fix invalid JSON in chart block "${invalidChartBlock.title || invalidChartBlock.id}" before saving.`
+        );
+      }
+
       const statusToSend = nextStatus || lStatus;
       await apiFetch(`/api/lessons/admin/lessons/${encodeURIComponent(editingLesson.id)}`, {
         method: 'PUT',
@@ -714,14 +751,30 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
 
   const addBlock = (type: LessonBlockType) => {
     const id = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const defaultPreset = CANDLE_CHART_PRESETS[0];
+    const clonedPresetChart: CandleChartSpec = JSON.parse(JSON.stringify(defaultPreset.chart));
     const defaults: Record<LessonBlockType, LessonBlockItem> = {
       rich_text: { id, type: 'rich_text', title: 'New Section', body: '## Key Concept\n\nExplain the trading concept here.' },
+      callout: { id, type: 'callout', variant: 'tip', title: 'Key Takeaway', body: 'Write a concise tip, warning, or rule to remember.' },
+      candle_chart: {
+        id,
+        type: 'candle_chart',
+        title: defaultPreset.title,
+        caption: defaultPreset.caption,
+        description: defaultPreset.description,
+        chart: clonedPresetChart,
+      },
       image: { id, type: 'image', title: 'Chart Illustration', url: '', caption: '' },
       video: { id, type: 'video', title: 'Protected Lesson Video' },
       pdf: { id, type: 'pdf', title: 'Downloadable Worksheet (PDF)' },
       external_link: { id, type: 'external_link', title: 'Reference Resource', url: 'https://', description: '' },
       quiz: { id, type: 'quiz', title: 'Checkpoint Quiz' },
     };
+    if (type === 'candle_chart') {
+      setChartJsonDrafts((prev) => ({ ...prev, [id]: JSON.stringify(clonedPresetChart, null, 2) }));
+      setSelectedPresetByBlock((prev) => ({ ...prev, [id]: defaultPreset.id }));
+      setInlineChartPreview((prev) => ({ ...prev, [id]: true }));
+    }
     setLBlocks((prev) => [...prev, defaults[type]]);
   };
 
@@ -1395,6 +1448,12 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                     </div>
                   </div>
 
+                  {error && (
+                    <div className="p-3 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-xs font-medium">
+                      {error}
+                    </div>
+                  )}
+
                   {/* LESSON METADATA */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -1454,14 +1513,24 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h5 className="text-sm font-semibold text-[var(--text-primary)]">Ordered Content Blocks</h5>
                       <div className="flex flex-wrap gap-1.5">
-                        {(['rich_text', 'video', 'pdf', 'image', 'external_link'] as const).map((bType) => (
+                        {(
+                          [
+                            { type: 'rich_text', label: 'Rich text' },
+                            { type: 'callout', label: 'Callout card' },
+                            { type: 'candle_chart', label: 'Animated candle chart' },
+                            { type: 'video', label: 'Video' },
+                            { type: 'pdf', label: 'PDF' },
+                            { type: 'image', label: 'Image' },
+                            { type: 'external_link', label: 'External link' },
+                          ] as ReadonlyArray<{ type: LessonBlockType; label: string }>
+                        ).map((item) => (
                           <button
-                            key={bType}
+                            key={item.type}
                             type="button"
-                            onClick={() => addBlock(bType)}
+                            onClick={() => addBlock(item.type)}
                             className="px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]"
                           >
-                            + {bType.replace('_', ' ')}
+                            + {item.label}
                           </button>
                         ))}
                       </div>
@@ -1471,7 +1540,7 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                       <div key={block.id} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-mono font-semibold text-[var(--accent-text)] uppercase">
-                            #{bIdx + 1} · {block.type}
+                            #{bIdx + 1} · {block.type === 'candle_chart' ? 'Animated candle chart' : block.type === 'callout' ? 'Callout card' : block.type}
                           </span>
                           <div className="flex items-center gap-1">
                             <button type="button" onClick={() => moveBlock(bIdx, -1)} className="p-1 text-[var(--text-muted)]">
@@ -1496,7 +1565,13 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                           onChange={(e) =>
                             setLBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, title: e.target.value } : b)))
                           }
-                          placeholder="Block heading..."
+                          placeholder={
+                            block.type === 'callout'
+                              ? 'Optional callout title (up to 100 chars)...'
+                              : block.type === 'candle_chart'
+                                ? 'Chart title (optional, up to 120 chars)...'
+                                : 'Block heading...'
+                          }
                           className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
                         />
 
@@ -1511,6 +1586,255 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                             className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
                           />
                         )}
+
+                        {block.type === 'callout' && (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="text-[11px] font-mono text-[var(--text-muted)]">
+                                  Variant:
+                                </label>
+                                <select
+                                  value={block.variant || 'tip'}
+                                  onChange={(e) =>
+                                    setLBlocks((prev) =>
+                                      prev.map((b) =>
+                                        b.id === block.id ? { ...b, variant: e.target.value as CalloutVariant } : b
+                                      )
+                                    )
+                                  }
+                                  className="px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                >
+                                  <option value="tip">Tip</option>
+                                  <option value="warning">Warning</option>
+                                  <option value="story">Story</option>
+                                  <option value="remember">Remember</option>
+                                </select>
+                              </div>
+                              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                                {(block.body || '').trim().length} / 600 chars (min 5)
+                              </span>
+                            </div>
+                            <textarea
+                              rows={3}
+                              value={block.body || ''}
+                              onChange={(e) =>
+                                setLBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, body: e.target.value } : b)))
+                              }
+                              placeholder="Plain text callout body (5-600 chars, HTML tags stripped on save)..."
+                              className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                            />
+                          </div>
+                        )}
+
+                        {block.type === 'candle_chart' && (() => {
+                          const selectedPresetId = selectedPresetByBlock[block.id] || CANDLE_CHART_PRESETS[0].id;
+                          const draftText =
+                            chartJsonDrafts[block.id] ?? JSON.stringify(block.chart || CANDLE_CHART_PRESETS[0].chart, null, 2);
+                          const jsonErr = chartJsonErrors[block.id];
+                          const candleCount = block.chart?.candles?.length ?? 0;
+                          const stepCount = block.chart?.steps?.length ?? 0;
+                          const hasChallenge = Boolean(block.chart?.challenge);
+                          const showPreview = Boolean(inlineChartPreview[block.id]);
+                          const showAdvancedJson = Boolean(advancedChartJsonOpen[block.id]);
+                          const descLen = (block.description || '').trim().length;
+
+                          const applyPreset = (presetId: string) => {
+                            const preset = CANDLE_CHART_PRESETS.find((p) => p.id === presetId) || CANDLE_CHART_PRESETS[0];
+                            const cloned: CandleChartSpec = JSON.parse(JSON.stringify(preset.chart));
+                            setSelectedPresetByBlock((prev) => ({ ...prev, [block.id]: preset.id }));
+                            setLBlocks((prev) =>
+                              prev.map((b) =>
+                                b.id === block.id
+                                  ? {
+                                      ...b,
+                                      title: preset.title,
+                                      caption: preset.caption,
+                                      description: preset.description,
+                                      chart: cloned,
+                                    }
+                                  : b
+                              )
+                            );
+                            setChartJsonDrafts((prev) => ({
+                              ...prev,
+                              [block.id]: JSON.stringify(cloned, null, 2),
+                            }));
+                            setChartJsonErrors((prev) => {
+                              const next = { ...prev };
+                              delete next[block.id];
+                              return next;
+                            });
+                          };
+
+                          return (
+                            <div className="space-y-3 pt-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <label className="text-[11px] font-mono text-[var(--text-muted)]">
+                                    Preset template:
+                                  </label>
+                                  <select
+                                    value={selectedPresetId}
+                                    onChange={(e) => applyPreset(e.target.value)}
+                                    className="px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-xs text-[var(--text-primary)]"
+                                  >
+                                    {CANDLE_CHART_PRESETS.map((preset) => (
+                                      <option key={preset.id} value={preset.id}>
+                                        {preset.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => applyPreset(selectedPresetId)}
+                                    className="px-3 py-1.5 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] text-xs font-semibold"
+                                  >
+                                    Reset to Preset
+                                  </button>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                                    {candleCount} candles · {stepCount} {stepCount === 1 ? 'step' : 'steps'}
+                                    {hasChallenge ? ' · Spot It' : ''}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setInlineChartPreview((prev) => ({ ...prev, [block.id]: !prev[block.id] }))
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)]"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                    {showPreview ? 'Hide Preview' : 'Preview Chart'}
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="text"
+                                value={block.caption || ''}
+                                onChange={(e) =>
+                                  setLBlocks((prev) =>
+                                    prev.map((b) => (b.id === block.id ? { ...b, caption: e.target.value } : b))
+                                  )
+                                }
+                                placeholder="Short caption under chart heading (optional, max 300 chars)..."
+                                className="w-full px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                              />
+
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                                  <label className="text-[var(--text-secondary)] font-semibold">
+                                    Description (required — accessibility & AI Tutor)
+                                  </label>
+                                  <span
+                                    className={
+                                      descLen < 20 || descLen > 600
+                                        ? 'text-[var(--danger-text)]'
+                                        : 'text-[var(--text-muted)]'
+                                    }
+                                  >
+                                    {descLen} / 600 chars (min 20)
+                                  </span>
+                                </div>
+                                <textarea
+                                  rows={2}
+                                  value={block.description || ''}
+                                  onChange={(e) =>
+                                    setLBlocks((prev) =>
+                                      prev.map((b) => (b.id === block.id ? { ...b, description: e.target.value } : b))
+                                    )
+                                  }
+                                  placeholder="Plain text describing what this chart shows (20-600 chars)..."
+                                  className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs text-[var(--text-primary)]"
+                                />
+                              </div>
+
+                              {showPreview && block.chart && (
+                                <CandleChartBlock
+                                  title={block.title}
+                                  caption={block.caption}
+                                  description={block.description}
+                                  chart={block.chart}
+                                />
+                              )}
+
+                              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 space-y-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={showAdvancedJson}
+                                  onClick={() =>
+                                    setAdvancedChartJsonOpen((prev) => ({
+                                      ...prev,
+                                      [block.id]: !prev[block.id],
+                                    }))
+                                  }
+                                  className="w-full flex items-center justify-between text-xs font-mono font-semibold text-[var(--text-secondary)]"
+                                >
+                                  <span>Advanced: edit chart JSON</span>
+                                  {showAdvancedJson ? (
+                                    <ChevronUp className="w-4 h-4" />
+                                  ) : (
+                                    <ChevronDown className="w-4 h-4" />
+                                  )}
+                                </button>
+
+                                {showAdvancedJson && (
+                                  <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+                                    <p className="text-[11px] text-[var(--text-muted)]">
+                                      3–60 candles, optional annotations (max 30), steps (max 12), and Spot It challenge. Max 20,000 chars.
+                                    </p>
+                                    <textarea
+                                      rows={8}
+                                      value={draftText}
+                                      onChange={(e) => {
+                                        const raw = e.target.value;
+                                        setChartJsonDrafts((prev) => ({ ...prev, [block.id]: raw }));
+                                        try {
+                                          if (raw.length > 20000) {
+                                            throw new Error('Chart JSON cannot exceed 20,000 characters.');
+                                          }
+                                          const parsed = JSON.parse(raw) as CandleChartSpec;
+                                          if (
+                                            !parsed ||
+                                            !Array.isArray(parsed.candles) ||
+                                            parsed.candles.length < 3 ||
+                                            parsed.candles.length > 60
+                                          ) {
+                                            throw new Error('chart.candles must contain 3 to 60 candles.');
+                                          }
+                                          if (parsed.steps !== undefined && !Array.isArray(parsed.steps)) {
+                                            throw new Error('chart.steps must be an array when provided.');
+                                          }
+                                          setLBlocks((prev) =>
+                                            prev.map((b) => (b.id === block.id ? { ...b, chart: parsed } : b))
+                                          );
+                                          setChartJsonErrors((prev) => {
+                                            const next = { ...prev };
+                                            delete next[block.id];
+                                            return next;
+                                          });
+                                        } catch (parseErr) {
+                                          setChartJsonErrors((prev) => ({
+                                            ...prev,
+                                            [block.id]:
+                                              parseErr instanceof Error ? parseErr.message : 'Invalid JSON syntax.',
+                                          }));
+                                        }
+                                      }}
+                                      className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-[11px] font-mono text-[var(--text-primary)]"
+                                    />
+                                    {jsonErr && (
+                                      <p className="text-xs text-[var(--danger-text)] font-medium">{jsonErr}</p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         {(block.type === 'video' || block.type === 'pdf' || block.type === 'image') && (
                           <div className="space-y-2">
@@ -2139,17 +2463,40 @@ export function LessonsManagementPanel({ currentUser }: LessonsManagementPanelPr
                   <span>Trading forex carries a high risk of loss. Content is educational and is not financial advice.</span>
                 </div>
               )}
-              {lBlocks.map((b) => (
-                <div key={b.id} className="p-4 rounded-lg border border-[var(--border-subtle)] space-y-2">
-                  {b.title && <h4 className="font-semibold text-sm text-[var(--text-primary)]">{b.title}</h4>}
-                  {b.type === 'rich_text' && <RichTextBlocks content={b.body || ''} />}
-                  {b.type !== 'rich_text' && (
-                    <p className="text-xs font-mono text-[var(--text-muted)]">
-                      [{b.type.toUpperCase()} block — {b.originalFilename || b.url || 'Private signed media asset'}]
-                    </p>
-                  )}
-                </div>
-              ))}
+              {lBlocks.map((b) => {
+                if (b.type === 'callout') {
+                  return (
+                    <CalloutBlock
+                      key={b.id}
+                      variant={b.variant}
+                      title={b.title}
+                      body={b.body}
+                    />
+                  );
+                }
+                if (b.type === 'candle_chart') {
+                  return (
+                    <CandleChartBlock
+                      key={b.id}
+                      title={b.title}
+                      caption={b.caption}
+                      description={b.description}
+                      chart={b.chart}
+                    />
+                  );
+                }
+                return (
+                  <div key={b.id} className="p-4 rounded-lg border border-[var(--border-subtle)] space-y-2">
+                    {b.title && <h4 className="font-semibold text-sm text-[var(--text-primary)]">{b.title}</h4>}
+                    {b.type === 'rich_text' && <RichTextBlocks content={b.body || ''} />}
+                    {b.type !== 'rich_text' && (
+                      <p className="text-xs font-mono text-[var(--text-muted)]">
+                        [{b.type.toUpperCase()} block — {b.originalFilename || b.url || 'Private signed media asset'}]
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

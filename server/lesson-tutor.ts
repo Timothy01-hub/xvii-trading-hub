@@ -142,18 +142,45 @@ export function buildLessonTutorContext(source: LessonTutorSource): {
 
   const hasAiNotes = Boolean(objectives || teachingNotes || keyTerms || commonMistakes);
 
-  // Extract plain text from readable text blocks only (exclude image/video/pdf/external_link/quiz, URLs, assetIds).
+  // Extract plain text from readable content blocks (rich_text, callout, candle_chart text; exclude raw OHLC numbers, URLs, assetIds).
   const textParts: string[] = [];
   for (const block of source.blocks) {
-    if (!block || block.type !== 'rich_text') continue;
-    const title = typeof block.title === 'string' ? stripHtmlAndDelimiters(block.title) : '';
-    const body = typeof block.body === 'string' ? stripHtmlAndDelimiters(block.body) : '';
-    if (title && body) {
-      textParts.push(`${title}\n${body}`);
-    } else if (body) {
-      textParts.push(body);
-    } else if (title) {
-      textParts.push(title);
+    if (!block) continue;
+    if (block.type === 'rich_text') {
+      const title = typeof block.title === 'string' ? stripHtmlAndDelimiters(block.title) : '';
+      const body = typeof block.body === 'string' ? stripHtmlAndDelimiters(block.body) : '';
+      if (title && body) {
+        textParts.push(`${title}\n${body}`);
+      } else if (body) {
+        textParts.push(body);
+      } else if (title) {
+        textParts.push(title);
+      }
+    } else if (block.type === 'callout') {
+      const title = typeof block.title === 'string' ? stripHtmlAndDelimiters(block.title) : '';
+      const body = typeof block.body === 'string' ? stripHtmlAndDelimiters(block.body) : '';
+      if (title && body) {
+        textParts.push(`${title}\n${body}`);
+      } else if (body) {
+        textParts.push(body);
+      } else if (title) {
+        textParts.push(title);
+      }
+    } else if (block.type === 'candle_chart') {
+      const chartParts: string[] = [];
+      const title = typeof block.title === 'string' ? stripHtmlAndDelimiters(block.title) : '';
+      const description = typeof block.description === 'string' ? stripHtmlAndDelimiters(block.description) : '';
+      if (title) chartParts.push(title);
+      if (description) chartParts.push(description);
+      if (block.chart && typeof block.chart === 'object' && Array.isArray(block.chart.steps)) {
+        for (const st of block.chart.steps) {
+          const stepText = typeof st?.text === 'string' ? stripHtmlAndDelimiters(st.text) : '';
+          if (stepText) chartParts.push(stepText);
+        }
+      }
+      if (chartParts.length > 0) {
+        textParts.push(chartParts.join('\n'));
+      }
     }
   }
   const lessonText = textParts.join('\n\n').trim();
