@@ -2,7 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { apiFetch, getAuthToken, reportClientError } from './api';
 import type { ThemePreference } from '../types/foundation';
 
-const THEME_STORAGE_KEY = 'xvii_theme';
+const THEME_STORAGE_KEY = 'xvii-theme';
+const LEGACY_THEME_STORAGE_KEY = 'xvii_theme';
 
 interface ThemeContextValue {
   themePreference: ThemePreference;
@@ -28,7 +29,7 @@ function getSystemDark(): boolean {
 
 function readStoredPreference(): ThemePreference {
   try {
-    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    const val = localStorage.getItem(THEME_STORAGE_KEY) || localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
     if (val === 'light' || val === 'dark' || val === 'system') return val;
   } catch (err) {
     reportClientError('theme.readLocal', err);
@@ -42,9 +43,9 @@ function applyThemeToDom(pref: ThemePreference): 'light' | 'dark' {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = isDark ? 'dark' : 'light';
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#090d16' : '#047857');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#080b11' : '#f7f5f0');
     }
   } catch (err) {
     reportClientError('theme.applyDom', err);
@@ -53,54 +54,62 @@ function applyThemeToDom(pref: ThemePreference): 'light' | 'dark' {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [themePreference, setPrefState] = useState<ThemePreference>(() => readStoredPreference());
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() => readStoredPreference());
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => applyThemeToDom(readStoredPreference()));
 
   useEffect(() => {
     setResolvedTheme(applyThemeToDom(themePreference));
+    if (themePreference !== 'system') return;
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      setResolvedTheme(applyThemeToDom('system'));
+    };
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, [themePreference]);
+
+  const persistLocal = (pref: ThemePreference) => {
     try {
-      localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+      localStorage.setItem(THEME_STORAGE_KEY, pref);
+      localStorage.setItem(LEGACY_THEME_STORAGE_KEY, pref);
     } catch (err) {
       reportClientError('theme.writeLocal', err);
     }
-  }, [themePreference]);
-
-  useEffect(() => {
-    if (themePreference !== 'system' || typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => setResolvedTheme(applyThemeToDom('system'));
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [themePreference]);
+  };
 
   const setThemePreference = useCallback((pref: ThemePreference) => {
-    setPrefState(pref);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, pref);
-    } catch (err) {
-      reportClientError('theme.saveLocalFallback', err);
-    }
+    setThemePreferenceState(pref);
+    persistLocal(pref);
+    setResolvedTheme(applyThemeToDom(pref));
 
     if (getAuthToken()) {
-      apiFetch('/api/profile/theme', {
-        method: 'PUT',
+      apiFetch('/api/auth/theme', {
+        method: 'PATCH',
         body: { themePreference: pref },
-        retries: 1,
       }).catch((err) => {
-        // Silent fallback: keep local preference and log error without breaking the page
-        reportClientError('theme.saveProfile', err, { pref });
+        reportClientError('theme.persistServer', err);
       });
     }
   }, []);
 
   const syncFromProfile = useCallback((pref: ThemePreference | undefined) => {
     if (pref === 'light' || pref === 'dark' || pref === 'system') {
-      setPrefState(pref);
+      setThemePreferenceState(pref);
+      persistLocal(pref);
+      setResolvedTheme(applyThemeToDom(pref));
     }
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ themePreference, resolvedTheme, setThemePreference, syncFromProfile }}>
+    <ThemeContext.Provider
+      value={{
+        themePreference,
+        resolvedTheme,
+        setThemePreference,
+        syncFromProfile,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Bell, LogOut, MoreHorizontal, X } from 'lucide-react';
+import { Bell, BookMarked, Calculator, LogOut, MoreHorizontal, X } from 'lucide-react';
 import { useBranding } from '../lib/branding';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
 import { PWAInstallButton } from './PWAInstallButton';
+import { MarketSessionClock } from './MarketSessionClock';
+import { RiskCalculatorDrawer } from './RiskCalculatorDrawer';
+import { TradeJournalDrawer } from './TradeJournalDrawer';
 import type { UserProfile } from '../types/foundation';
 
 export interface NavItem {
@@ -37,6 +40,8 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [riskCalcOpen, setRiskCalcOpen] = useState(false);
+  const [journalOpen, setJournalOpen] = useState(false);
   const { branding } = useBranding();
 
   const activeItem = navItems.find((n) => n.id === activeTab) || navItems[0];
@@ -52,6 +57,9 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-1" aria-label="Workspace navigation">
+          <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            Workspace
+          </p>
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.id === activeTab;
@@ -60,23 +68,58 @@ export function AppShell({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left whitespace-nowrap ${
+                className={`xvii-tactile relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left whitespace-nowrap ${
                   isActive
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                    : 'text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[var(--gold-primary)]"
+                  />
+                )}
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'}`} />
                 <span className="truncate">{item.label}</span>
               </button>
             );
           })}
+
+          {/* Institutional Desk Tools */}
+          <div className="pt-4 mt-4 border-t border-[var(--border-subtle)] space-y-1">
+            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gold-text)]">
+              Trading Desk Tools
+            </p>
+            <button
+              type="button"
+              onClick={() => setRiskCalcOpen(true)}
+              className="xvii-tactile w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--gold-soft)] hover:text-[var(--gold-text)] border border-transparent hover:border-[var(--gold-border)]"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <Calculator className="w-4 h-4 shrink-0 text-[var(--gold-text)]" />
+                <span className="truncate">Risk &amp; Lot Calc</span>
+              </span>
+              <span className="text-[10px] font-mono uppercase text-[var(--text-muted)]">R:R</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setJournalOpen(true)}
+              className="xvii-tactile w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)] border border-transparent hover:border-[var(--accent-border)]"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <BookMarked className="w-4 h-4 shrink-0 text-[var(--accent-text)]" />
+                <span className="truncate">Trade Journal</span>
+              </span>
+              <span className="text-[10px] font-mono uppercase text-[var(--text-muted)]">Edge</span>
+            </button>
+          </div>
         </nav>
 
         <div className="p-4 border-t border-[var(--border-subtle)] space-y-3">
           <div className="px-2">
             <p className="text-sm font-medium text-[var(--text-primary)] truncate">{user.fullName}</p>
-            <p className="text-xs text-[var(--text-muted)] truncate">
+            <p className="text-xs text-[var(--text-muted)] truncate font-mono">
               {user.roleName} · {user.phoneNumber}
             </p>
           </div>
@@ -110,7 +153,7 @@ export function AppShell({
           <button
             type="button"
             onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--border-subtle)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] transition-colors min-h-[40px]"
+            className="xvii-tactile w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[var(--border-subtle)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] min-h-[40px]"
           >
             <LogOut className="w-4 h-4" />
             Sign Out
@@ -120,24 +163,49 @@ export function AppShell({
 
       {/* MAIN CONTENT COLUMN */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* DESKTOP TOP HEADER (Developer / Admin / Staff / Member) */}
-        <header className="hidden md:flex h-16 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-8 items-center justify-between gap-6 sticky top-0 z-20">
+        {/* DESKTOP TOP HEADER */}
+        <header className="hidden md:flex h-16 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-6 lg:px-8 items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-2 text-sm text-[var(--text-muted)] min-w-0">
-            <span className="font-semibold text-[var(--text-primary)] truncate">{branding.appName}</span>
-            <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap">{user.roleName}</span>
-            <span aria-hidden="true">/</span>
-            <span className="truncate text-[var(--text-secondary)]">{activeItem?.label}</span>
+            <span className="font-editorial text-lg font-semibold text-[var(--text-primary)] truncate">
+              {activeItem?.label || branding.appName}
+            </span>
+            <span className="text-[var(--border-strong)]" aria-hidden="true">·</span>
+            <span className="text-xs uppercase tracking-[0.12em] text-[var(--gold-text)] font-medium whitespace-nowrap">
+              {user.roleName}
+            </span>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <MarketSessionClock />
+
+            <button
+              type="button"
+              onClick={() => setRiskCalcOpen(true)}
+              title="Risk & Position Size Calculator"
+              className="xvii-tactile min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 hover:border-[var(--gold-border)] hover:text-[var(--gold-text)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5"
+            >
+              <Calculator className="w-3.5 h-3.5 text-[var(--gold-text)]" />
+              <span className="hidden xl:inline">Risk Calc</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setJournalOpen(true)}
+              title="Personal Trade Journal & Edge Tracker"
+              className="xvii-tactile min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/60 hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5"
+            >
+              <BookMarked className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              <span className="hidden xl:inline">Journal</span>
+            </button>
+
             <PWAInstallButton />
+
             {onOpenNotifications && (
               <button
                 type="button"
                 onClick={onOpenNotifications}
                 aria-label="Open notifications"
-                className="relative min-h-[40px] min-w-[40px] px-2.5 flex items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] transition-colors"
+                className="xvii-tactile relative min-h-[36px] min-w-[36px] px-2.5 flex items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)]"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationsCount > 0 && (
@@ -151,25 +219,42 @@ export function AppShell({
             <button
               type="button"
               onClick={onLogout}
-              className="px-3.5 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0"
+              className="xvii-tactile px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
             >
               End Session
             </button>
           </div>
         </header>
 
-        {/* MOBILE COMPACT TOP HEADER (52px) */}
-        <header className="md:hidden sticky top-0 z-30 h-[52px] bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-3 flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
+        {/* MOBILE COMPACT TOP HEADER (54px) */}
+        <header className="md:hidden sticky top-0 z-30 h-[54px] bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-3 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-2">
             <BrandMark compact />
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            <MarketSessionClock compact />
+            <button
+              type="button"
+              onClick={() => setRiskCalcOpen(true)}
+              aria-label="Open Risk Calculator"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--gold-text)] hover:bg-[var(--bg-surface-muted)] rounded-lg"
+            >
+              <Calculator className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setJournalOpen(true)}
+              aria-label="Open Trade Journal"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--accent-text)] hover:bg-[var(--bg-surface-muted)] rounded-lg"
+            >
+              <BookMarked className="w-4 h-4" />
+            </button>
             {onOpenNotifications && (
               <button
                 type="button"
                 onClick={onOpenNotifications}
                 aria-label="Open notifications"
-                className="relative min-h-[40px] min-w-[40px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg"
+                className="relative min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotificationsCount > 0 && (
@@ -179,32 +264,33 @@ export function AppShell({
                 )}
               </button>
             )}
-            <ThemeToggle variant="compact" />
             <button
               type="button"
               onClick={onLogout}
               aria-label="Sign out"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-lg"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </header>
 
-        {/* SCROLLABLE VIEWPORT */}
+        {/* SCROLLABLE VIEWPORT WITH SMOOTH VIEW TRANSITION */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-4 max-w-7xl w-full mx-auto">
-          {children}
+          <div key={activeTab} className="xvii-animate-view">
+            {children}
+          </div>
         </main>
 
         {/* FOOTER */}
         <footer className="px-4 sm:px-8 py-5 pb-20 md:pb-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <span className="font-medium text-[var(--text-secondary)]">
-              {branding.appName} · {user.roleName} Portal
+              <span className="font-editorial text-sm font-semibold text-[var(--text-primary)]">{branding.appName}</span> · {user.roleName} Desk
             </span>
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={() => onOpenLegal('terms')} className="hover:text-[var(--text-primary)] hover:underline">
-                Terms & Risk Warning
+                Terms &amp; Risk Warning
               </button>
               <span aria-hidden="true">·</span>
               <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-[var(--text-primary)] hover:underline">
@@ -235,12 +321,15 @@ export function AppShell({
                   onSelectTab(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
                   isActive ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
                 }`}
               >
+                {isActive && (
+                  <span aria-hidden="true" className="absolute top-0 left-4 right-4 h-0.5 bg-[var(--gold-primary)] rounded-b" />
+                )}
                 <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-medium mt-0.5 truncate max-w-full">{item.shortLabel}</span>
+                <span className="truncate max-w-full px-1">{item.shortLabel}</span>
               </button>
             );
           })}
@@ -248,29 +337,38 @@ export function AppShell({
           {overflowMobileTabs.length > 0 && (
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className={`flex flex-col items-center justify-center min-h-[44px] px-1 transition-colors ${
-                overflowMobileTabs.some((t) => t.id === activeTab) ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                mobileMenuOpen || overflowMobileTabs.some((t) => t.id === activeTab)
+                  ? 'text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)]'
               }`}
             >
               <MoreHorizontal className="w-5 h-5" />
-              <span className="text-[10px] font-medium mt-0.5">More</span>
+              <span>More</span>
             </button>
           )}
         </nav>
 
-        {/* MOBILE OVERFLOW BOTTOM SHEET */}
-        {mobileMenuOpen && overflowMobileTabs.length > 0 && (
-          <div className="md:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end">
-            <div className="w-full bg-[var(--bg-surface)] rounded-t-3xl border-t border-[var(--border-subtle)] p-4 space-y-3">
-              <div className="w-10 h-1.5 bg-[var(--border-strong)] rounded-full mx-auto" />
-              <div className="flex items-center justify-between px-2">
-                <span className="text-sm font-semibold text-[var(--text-primary)]">Workspace Sections</span>
+        {/* MOBILE OVERFLOW DRAWER */}
+        {mobileMenuOpen && (
+          <div className="md:hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex flex-col justify-end" onClick={() => setMobileMenuOpen(false)}>
+            <div
+              className="xvii-animate-view bg-[var(--bg-surface)] rounded-t-2xl border-t border-[var(--border-subtle)] p-4 pb-6 space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-2 pb-2 border-b border-[var(--border-subtle)]">
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">{user.fullName}</p>
+                  <p className="text-xs text-[var(--text-muted)] font-mono">
+                    {user.roleName} · {user.phoneNumber}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close menu"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--text-muted)]"
+                  className="p-2 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-surface-muted)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -303,7 +401,7 @@ export function AppShell({
                 <ThemeToggle variant="full" />
                 <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-1 gap-2">
                   <button type="button" onClick={() => onOpenLegal('terms')} className="py-2 underline">
-                    Terms & Risk Warning
+                    Terms &amp; Risk Warning
                   </button>
                   <button type="button" onClick={() => onOpenLegal('privacy')} className="py-2 underline">
                     Privacy
@@ -317,6 +415,10 @@ export function AppShell({
           </div>
         )}
       </div>
+
+      {/* INSTITUTIONAL TRADING DESK DRAWERS */}
+      <RiskCalculatorDrawer open={riskCalcOpen} onClose={() => setRiskCalcOpen(false)} />
+      <TradeJournalDrawer open={journalOpen} userId={user.id} onClose={() => setJournalOpen(false)} />
     </div>
   );
 }

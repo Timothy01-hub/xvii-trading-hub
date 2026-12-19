@@ -148,11 +148,14 @@ function AppContent() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col items-center justify-center p-6 gap-4">
-        <BrandMark />
-        <p className="text-xs text-[var(--text-muted)] font-medium">
-          Initializing {branding.appShortName} secure workspace...
-        </p>
+      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col items-center justify-center p-6 gap-5">
+        <div className="xvii-animate-card flex flex-col items-center gap-4">
+          <BrandMark />
+          <div className="w-44 h-1 rounded-full xvii-skeleton" />
+          <p className="text-xs uppercase tracking-[0.16em] text-[var(--text-muted)] font-medium">
+            Initializing {branding.appShortName} Desk
+          </p>
+        </div>
       </div>
     );
   }

@@ -3,103 +3,261 @@
 
 @layer base {
   :root {
+    --font-editorial: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
     --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-sans: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-    /* Surface & Canvas Tokens (Light) */
-    --bg-canvas: #f8fafc;
+    /* Surface & Canvas Tokens (Light — Ivory & Warm Stone Institutional Daylight) */
+    --bg-canvas: #f7f5f0;
     --bg-surface: #ffffff;
-    --bg-surface-muted: #f1f5f9;
-    --bg-elevated: #ffffff;
-    --bg-code: #0f172a;
+    --bg-surface-muted: #f0ece3;
+    --bg-elevated: #fdfcfa;
+    --bg-code: #10151f;
 
-    /* Border Tokens (Light) */
-    --border-subtle: #e2e8f0;
-    --border-strong: #cbd5e1;
+    /* Border Tokens (Light — Precision Hairline Stone) */
+    --border-subtle: #e5dfd4;
+    --border-strong: #cfc6b5;
 
-    /* Text Tokens (Light - WCAG AA verified) */
-    --text-primary: #0f172a;
-    --text-secondary: #334155;
-    --text-muted: #64748b;
+    /* Text Tokens (Light — Deep Charcoal, WCAG AA verified) */
+    --text-primary: #14181f;
+    --text-secondary: #374151;
+    --text-muted: #646c79;
     --text-on-accent: #ffffff;
 
-    /* Brand Accent Tokens (Light) */
-    --accent-primary: #047857;
-    --accent-hover: #065f46;
+    /* Brand Accent Tokens (Light — Institutional Forest Emerald) */
+    --accent-primary: #065f46;
+    --accent-hover: #047857;
     --accent-soft: #ecfdf5;
     --accent-border: #a7f3d0;
     --accent-text: #065f46;
 
+    /* Champagne / Antique Gold Luxury Finance Tokens (Light) */
+    --gold-primary: #a67c2e;
+    --gold-soft: rgba(166, 124, 46, 0.11);
+    --gold-border: rgba(166, 124, 46, 0.34);
+    --gold-text: #85601c;
+
     /* Semantic State Tokens (Light) */
-    --danger-bg: #fef2f2;
-    --danger-border: #fecaca;
-    --danger-text: #991b1b;
+    --danger-bg: #fff1f2;
+    --danger-border: #fecdd3;
+    --danger-text: #9f1239;
     --warning-bg: #fffbeb;
     --warning-border: #fde68a;
     --warning-text: #92400e;
 
+    /* Elevation */
+    --shadow-card: 0 1px 2px rgba(20, 24, 31, 0.04), 0 6px 20px rgba(20, 24, 31, 0.035);
+    --shadow-elevated: 0 10px 32px rgba(20, 24, 31, 0.10), 0 2px 6px rgba(20, 24, 31, 0.05);
+
     /* Chart Tokens (Light) */
-    --chart-1: #047857;
+    --chart-1: #065f46;
     --chart-2: #0284c7;
-    --chart-3: #d97706;
-    --chart-grid: #e2e8f0;
+    --chart-3: #a67c2e;
+    --chart-grid: #e5dfd4;
   }
 
   .dark {
-    /* Surface & Canvas Tokens (Dark) */
-    --bg-canvas: #090d16;
-    --bg-surface: #111827;
-    --bg-surface-muted: #1e293b;
-    --bg-elevated: #162032;
-    --bg-code: #030712;
+    /* Surface & Canvas Tokens (Dark — Low-Glare Deep Obsidian & Slate) */
+    --bg-canvas: #080b11;
+    --bg-surface: #0f141e;
+    --bg-surface-muted: #171f2e;
+    --bg-elevated: #141b28;
+    --bg-code: #04060a;
 
-    /* Border Tokens (Dark) */
-    --border-subtle: #263244;
-    --border-strong: #334155;
+    /* Border Tokens (Dark — Precision Hairline Slate) */
+    --border-subtle: #202a3b;
+    --border-strong: #324057;
 
-    /* Text Tokens (Dark - WCAG AA verified) */
-    --text-primary: #f8fafc;
-    --text-secondary: #cbd5e1;
-    --text-muted: #94a3b8;
+    /* Text Tokens (Dark — Warm Ivory, WCAG AA verified) */
+    --text-primary: #f5f2eb;
+    --text-secondary: #cbd2de;
+    --text-muted: #8b95a8;
     --text-on-accent: #ffffff;
 
-    /* Brand Accent Tokens (Dark) */
+    /* Brand Accent Tokens (Dark — Institutional Emerald) */
     --accent-primary: #059669;
     --accent-hover: #10b981;
-    --accent-soft: rgba(16, 185, 129, 0.14);
-    --accent-border: rgba(16, 185, 129, 0.35);
+    --accent-soft: rgba(16, 185, 129, 0.13);
+    --accent-border: rgba(16, 185, 129, 0.34);
     --accent-text: #6ee7b7;
 
-    /* Semantic State Tokens (Dark) */
-    --danger-bg: rgba(239, 68, 68, 0.14);
-    --danger-border: rgba(239, 68, 68, 0.35);
-    --danger-text: #fca5a5;
+    /* Champagne Gold Luxury Finance Tokens (Dark) */
+    --gold-primary: #d4af64;
+    --gold-soft: rgba(212, 175, 100, 0.12);
+    --gold-border: rgba(212, 175, 100, 0.32);
+    --gold-text: #e6c989;
+
+    /* Semantic State Tokens (Dark — Crimson & Amber) */
+    --danger-bg: rgba(225, 29, 72, 0.14);
+    --danger-border: rgba(225, 29, 72, 0.35);
+    --danger-text: #fda4af;
     --warning-bg: rgba(245, 158, 11, 0.14);
     --warning-border: rgba(245, 158, 11, 0.35);
     --warning-text: #fcd34d;
 
+    /* Elevation */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px rgba(0, 0, 0, 0.24);
+    --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32);
+
     /* Chart Tokens (Dark) */
     --chart-1: #34d399;
     --chart-2: #38bdf8;
-    --chart-3: #fbbf24;
-    --chart-grid: #263244;
+    --chart-3: #d4af64;
+    --chart-grid: #202a3b;
   }
 
   body {
     font-family: var(--font-sans);
     color: var(--text-primary);
     background-color: var(--bg-canvas);
-    transition: background-color 180ms ease, color 180ms ease;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
 
+  .font-editorial {
+    font-family: var(--font-editorial);
+  }
+
   .font-mono, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Institutional Surfaces & Tactile Micro-interactions */
+.xvii-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.xvii-card-interactive:hover {
+  border-color: var(--gold-border);
+  box-shadow: var(--shadow-elevated);
+}
+
+.xvii-gold-rule {
+  background: linear-gradient(90deg, transparent, var(--gold-border), transparent);
+  height: 1px;
+}
+
+.xvii-tactile {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.xvii-tactile:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Purposeful Keyframe Animations */
+@keyframes xviiFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes xviiSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes xviiScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes xviiPulseLive {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes xviiPulseGold {
+  0% {
+    box-shadow: 0 0 0 0 rgba(212, 175, 100, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(212, 175, 100, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 175, 100, 0);
+  }
+}
+
+@keyframes xviiShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.xvii-animate-view {
+  animation: xviiFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xvii-animate-card {
+  animation: xviiFadeUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xvii-stagger-1 { animation-delay: 50ms; }
+.xvii-stagger-2 { animation-delay: 110ms; }
+.xvii-stagger-3 { animation-delay: 170ms; }
+.xvii-stagger-4 { animation-delay: 230ms; }
+
+.xvii-animate-drawer {
+  animation: xviiSlideInRight 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xvii-animate-modal {
+  animation: xviiScaleIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.xvii-live-dot {
+  animation: xviiPulseLive 2.2s ease-out infinite;
+}
+
+.xvii-gold-dot {
+  animation: xviiPulseGold 2.2s ease-out infinite;
+}
+
+.xvii-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: xviiShimmer 1.6s ease-in-out infinite;
 }
 
 /* Respect reduced motion preferences */
@@ -187,5 +345,3 @@
     display: none !important;
   }
 }
-
-

@@ -28,9 +28,9 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
               role="radio"
               aria-checked={active}
               onClick={() => setThemePreference(opt.value)}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-medium transition-colors min-h-[44px] ${
+              className={`xvii-tactile flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-medium min-h-[44px] ${
                 active
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
+                  ? 'bg-[var(--gold-soft)] border-[var(--gold-border)] text-[var(--gold-text)]'
                   : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
               }`}
             >
@@ -60,14 +60,14 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
             aria-label={`${opt.label} theme`}
             aria-pressed={active}
             onClick={() => setThemePreference(opt.value)}
-            className={`min-h-[32px] min-w-[32px] sm:px-2.5 px-2 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+            className={`xvii-tactile min-h-[30px] min-w-[30px] sm:px-2 px-1.5 rounded-md flex items-center justify-center gap-1.5 text-xs font-medium whitespace-nowrap ${
               active
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--gold-border)] shadow-xs'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-transparent'
             }`}
           >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xl:inline">{opt.label}</span>
+            <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[var(--gold-text)]' : ''}`} />
+            <span className="hidden 2xl:inline">{opt.label}</span>
           </button>
         );
       })}

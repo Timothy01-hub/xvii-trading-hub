@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Phone, Mail, Lock, ArrowRight, KeyRound, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Phone, Mail, Lock, ArrowRight, KeyRound, AlertCircle, Calculator, BookMarked, Globe2 } from 'lucide-react';
 import { apiFetch, clientValidators, setAuthToken } from '../lib/api';
 import { useBranding } from '../lib/branding';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
 import { PWAInstallButton } from './PWAInstallButton';
+import { MarketSessionClock } from './MarketSessionClock';
 import type { UserProfile } from '../types/foundation';
 
 interface AuthPortalProps {
@@ -173,19 +174,25 @@ export function AuthPortal({
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
       {/* Header */}
-      <header className="h-16 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-4">
+      <header className="h-16 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3 sticky top-0 z-20">
         <BrandMark />
 
-        <nav className="hidden lg:flex items-center gap-6 text-sm text-[var(--text-secondary)]">
-          <button type="button" onClick={() => onOpenLegal('terms')} className="hover:text-[var(--text-primary)] whitespace-nowrap">
-            Terms & Risk Notice
-          </button>
-          <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-[var(--text-primary)] whitespace-nowrap">
-            Privacy Policy
-          </button>
-        </nav>
+        <div className="hidden lg:flex items-center gap-4">
+          <MarketSessionClock />
+          <nav className="flex items-center gap-5 text-xs font-medium text-[var(--text-secondary)]">
+            <button type="button" onClick={() => onOpenLegal('terms')} className="hover:text-[var(--text-primary)] whitespace-nowrap">
+              Terms &amp; Risk
+            </button>
+            <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-[var(--text-primary)] whitespace-nowrap">
+              Privacy
+            </button>
+          </nav>
+        </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="lg:hidden">
+            <MarketSessionClock compact />
+          </div>
           <PWAInstallButton />
           <ThemeToggle variant="compact" />
           <button
@@ -194,7 +201,7 @@ export function AuthPortal({
               resetMessages();
               setMode(mode === 'signup' ? 'login' : 'signup');
             }}
-            className="hidden sm:inline-flex px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap shrink-0"
+            className="xvii-tactile hidden sm:inline-flex px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-medium hover:bg-[var(--accent-hover)] whitespace-nowrap shrink-0"
           >
             {mode === 'signup' ? 'Member Sign In' : 'Start 30-Day Trial'}
           </button>
@@ -202,39 +209,95 @@ export function AuthPortal({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          {/* Left Editorial Context */}
-          <section className="lg:col-span-5 flex flex-col justify-between bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 sm:p-8 space-y-8">
+        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+          {/* Left Institutional Editorial Desk */}
+          <section className="xvii-card xvii-animate-card xvii-stagger-1 lg:col-span-5 flex flex-col justify-between rounded-2xl p-6 sm:p-8 space-y-7">
             <div className="space-y-4">
-              <p className="text-xs font-medium text-[var(--accent-text)]">{branding.appName}</p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
-                Verified identity access for structured forex learning.
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--gold-soft)] border border-[var(--gold-border)] text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--gold-text)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--gold-primary)]" />
+                <span>Private Trading Desk</span>
+              </div>
+              <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[var(--text-primary)] tracking-tight leading-[1.12] text-balance">
+                Institutional discipline for structured forex execution.
               </h1>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                Every member account is bound to a single verified Zambian phone number, Google email, and National Registration Card to protect community integrity and prevent duplicate trial abuse.
+                Built for serious traders—not noisy group chats. Every {branding.appShortName} member is identity-verified and equipped with live liquidity tracking, position sizing, and structured curriculum.
               </p>
             </div>
 
-            <div className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
+            <div className="xvii-gold-rule" />
+
+            <div className="space-y-3.5">
               <div className="flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-[var(--accent-text)] shrink-0 mt-0.5" />
+                <Globe2 className="w-4 h-4 text-[var(--gold-text)] shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">One-Person, One 30-Day Trial</h2>
+                  <h2 className="text-xs font-semibold text-[var(--text-primary)]">Live Global Liquidity Clock (CAT)</h2>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
-                    Database-enforced uniqueness across phone, Google email, and NRC verification.
+                    Track Tokyo, London, and New York desks plus peak London–NY overlap in real time.
                   </p>
                 </div>
               </div>
 
-              <div className="text-xs text-[var(--text-secondary)] leading-relaxed bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] rounded-lg p-3.5">
-                Risk Warning: Trading foreign exchange carries substantial risk of loss. All future educational material and trade signals are strictly educational and not financial advice.
+              <div className="flex items-start gap-3">
+                <Calculator className="w-4 h-4 text-[var(--gold-text)] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-xs font-semibold text-[var(--text-primary)]">Built-In Risk &amp; Lot Calculator</h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Size positions with exact R:R ratios and one-click setup tickets for XVII rooms.
+                  </p>
+                </div>
               </div>
+
+              <div className="flex items-start gap-3">
+                <BookMarked className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-xs font-semibold text-[var(--text-primary)]">Personal Edge &amp; Trade Journal</h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Log every execution privately with automatic Win Rate, Net R, and streak tracking.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-xs font-semibold text-[var(--text-primary)]">Verified One-Person Access</h2>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+                    Bound to your Zambian phone, Google email, and NRC to keep rooms high-signal.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[var(--text-muted)] leading-relaxed bg-[var(--bg-surface-muted)]/70 border border-[var(--border-subtle)] rounded-xl p-3.5">
+              Risk Warning: Foreign exchange trading carries substantial risk of loss. All curriculum, signals, and calculators are strictly educational and do not constitute financial advice.
             </div>
           </section>
 
           {/* Right Auth Form */}
-          <section className="lg:col-span-7 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 sm:p-8">
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-surface-muted)] rounded-lg mb-6">
+          <section className="xvii-card xvii-animate-card xvii-stagger-2 lg:col-span-7 rounded-2xl p-6 sm:p-8 flex flex-col justify-center">
+            <div className="mb-5">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-[var(--gold-text)] font-semibold">
+                {mode === 'bootstrap'
+                  ? 'Initial Setup'
+                  : mode === 'signup'
+                  ? 'New Member Enrollment'
+                  : mode === 'recover'
+                  ? 'Credential Recovery'
+                  : 'Member & Staff Portal'}
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] mt-0.5">
+                {mode === 'bootstrap'
+                  ? 'Claim Developer Desk'
+                  : mode === 'signup'
+                  ? 'Create Your Verified Account'
+                  : mode === 'recover'
+                  ? 'Restore Workspace Access'
+                  : 'Enter the Trading Desk'}
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] rounded-xl mb-6">
               {needsDeveloperSetup && (
                 <button
                   type="button"
@@ -242,9 +305,9 @@ export function AuthPortal({
                     resetMessages();
                     setMode('bootstrap');
                   }}
-                  className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
+                  className={`xvii-tactile flex-1 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap min-h-[38px] ${
                     mode === 'bootstrap'
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--gold-border)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -257,9 +320,9 @@ export function AuthPortal({
                   resetMessages();
                   setMode('login');
                 }}
-                className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
+                className={`xvii-tactile flex-1 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap min-h-[38px] ${
                   mode === 'login'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--gold-border)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -271,9 +334,9 @@ export function AuthPortal({
                   resetMessages();
                   setMode('signup');
                 }}
-                className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
+                className={`xvii-tactile flex-1 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap min-h-[38px] ${
                   mode === 'signup'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--gold-border)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -285,9 +348,9 @@ export function AuthPortal({
                   resetMessages();
                   setMode('recover');
                 }}
-                className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap min-h-[40px] ${
+                className={`xvii-tactile flex-1 px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap min-h-[38px] ${
                   mode === 'recover'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--gold-border)] shadow-xs'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -296,14 +359,14 @@ export function AuthPortal({
             </div>
 
             {error && (
-              <div className="mb-5 p-3.5 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-sm flex items-start gap-2.5">
+              <div className="mb-5 p-3.5 rounded-xl bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-sm flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
             {info && (
-              <div className="mb-5 p-3.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] text-sm space-y-1">
+              <div className="mb-5 p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] text-sm space-y-1">
                 <p>{info}</p>
                 {previewOtp && (
                   <p className="font-mono text-xs">
@@ -315,7 +378,7 @@ export function AuthPortal({
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'bootstrap' && (
-                <div className="p-3.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] leading-relaxed">
+                <div className="p-3.5 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] leading-relaxed">
                   No Developer super-admin account exists yet. Claim the primary Developer account below to manage permissions, branding, security logs, and Admin accounts.
                 </div>
               )}
@@ -329,7 +392,7 @@ export function AuthPortal({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Chanda Mulenga"
-                    className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                   />
                 </div>
               )}
@@ -347,7 +410,7 @@ export function AuthPortal({
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                       placeholder="+260 97 123 4567"
-                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                     />
                   </div>
                   {(mode === 'signup' || mode === 'recover' || (mode === 'login' && loginMethod === 'otp')) && (
@@ -355,7 +418,7 @@ export function AuthPortal({
                       type="button"
                       disabled={loading}
                       onClick={() => handleRequestOtp(mode === 'signup' ? 'signup' : mode === 'recover' ? 'recovery' : 'login')}
-                      className="px-4 h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] text-xs font-medium text-[var(--text-primary)] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+                      className="xvii-tactile px-4 h-11 rounded-lg border border-[var(--gold-border)] bg-[var(--gold-soft)] text-xs font-semibold text-[var(--gold-text)] hover:opacity-90 whitespace-nowrap shrink-0"
                     >
                       {otpSent ? 'Resend code' : 'Send code'}
                     </button>
@@ -386,7 +449,7 @@ export function AuthPortal({
                       value={googleEmail}
                       onChange={(e) => setGoogleEmail(e.target.value)}
                       placeholder="name@gmail.com"
-                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                     />
                   </div>
                 </div>
@@ -423,7 +486,7 @@ export function AuthPortal({
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value)}
                       placeholder="000000"
-                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                     />
                   </div>
                 </div>
@@ -442,7 +505,7 @@ export function AuthPortal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Minimum 8 characters"
-                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                      className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                     />
                   </div>
                 </div>
@@ -456,7 +519,7 @@ export function AuthPortal({
                     required
                     value={bootstrapSecret}
                     onChange={(e) => setBootstrapSecret(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--gold-primary)]"
                   />
                 </div>
               )}
@@ -464,7 +527,7 @@ export function AuthPortal({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-medium hover:bg-[var(--accent-hover)] disabled:opacity-60 transition-colors flex items-center justify-center gap-2 mt-2"
+                className="xvii-tactile w-full h-12 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-sm font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-60 flex items-center justify-center gap-2 mt-2 shadow-xs"
               >
                 <span>
                   {loading
@@ -487,10 +550,10 @@ export function AuthPortal({
       {/* Footer */}
       <footer className="px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span className="font-medium text-[var(--text-secondary)]">{branding.appName}</span>
+          <span className="font-editorial text-sm font-semibold text-[var(--text-secondary)]">{branding.appName}</span>
           <div className="flex items-center gap-4">
             <button type="button" onClick={() => onOpenLegal('terms')} className="hover:text-[var(--text-primary)] underline">
-              Terms & Risk Notice
+              Terms &amp; Risk Notice
             </button>
             <button type="button" onClick={() => onOpenLegal('privacy')} className="hover:text-[var(--text-primary)] underline">
               Privacy Policy
