@@ -125,6 +125,13 @@
   .font-mono, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  /* Native dropdown lists follow the active theme in both Light and Dark mode */
+  select option,
+  select optgroup {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
 }
 
 /* Institutional Surfaces & Tactile Micro-interactions */

@@ -13,7 +13,7 @@ const OPTIONS: Array<{ value: ThemePreference; label: string; icon: typeof Sun }
 ];
 
 export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
-  const { themePreference, setThemePreference } = useTheme();
+  const { themePreference, resolvedTheme, setThemePreference } = useTheme();
 
   if (variant === 'full') {
     return (
@@ -43,9 +43,23 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
     );
   }
 
+  const resolvedDark = resolvedTheme === 'dark';
+  const nextPref: ThemePreference = resolvedDark ? 'light' : 'dark';
+
   return (
+    <>
+    {/* Phones: one tap flips Light/Dark so the header never crowds */}
+    <button
+      type="button"
+      onClick={() => setThemePreference(nextPref)}
+      title={resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={resolvedDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      className="xvii-tactile sm:hidden min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--gold-text)] shrink-0"
+    >
+      {resolvedDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+    </button>
     <div
-      className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] shrink-0"
+      className="hidden sm:inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] shrink-0"
       role="group"
       aria-label="Color theme"
     >
@@ -72,5 +86,6 @@ export function ThemeToggle({ variant = 'compact' }: ThemeToggleProps) {
         );
       })}
     </div>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock, Globe2, Sparkles, ChevronDown } from 'lucide-react';
 
 interface SessionWindow {
@@ -63,6 +63,32 @@ export function MarketSessionClock({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null);
+
+  // Keep the popover fully inside the viewport (it is anchored to a pill that is not at the screen edge on mobile).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const anchor = containerRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(320, vw - 24);
+      const left = Math.max(12, Math.min(anchor.right - width, vw - width - 12));
+      const popH = popoverRef.current?.offsetHeight ?? 0;
+      let top = anchor.bottom + 8;
+      if (popH && top + popH > vh - 12 && anchor.top - 8 - popH > 12) top = anchor.top - 8 - popH;
+      setPopoverPos({ top, left, width });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -125,21 +151,27 @@ export function MarketSessionClock({ compact = false }: { compact?: boolean }) {
         />
         <span className="font-semibold tracking-tight">{pillLabel}</span>
         {!compact && (
-          <>
+          <span className="hidden lg:contents">
             <span className="text-[var(--border-strong)]" aria-hidden="true">|</span>
             <span className="font-mono tabular-nums text-[var(--text-secondary)]">
               {catShort} <span className="text-[10px] text-[var(--text-muted)]">CAT</span>
             </span>
-          </>
+          </span>
         )}
         <ChevronDown className={`w-3 h-3 opacity-70 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
+          ref={popoverRef}
           role="dialog"
           aria-label="Market session schedule"
-          className="xvii-animate-modal absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] p-4 z-50 space-y-3"
+          style={
+            popoverPos
+              ? { position: 'fixed', top: popoverPos.top, left: popoverPos.left, width: popoverPos.width }
+              : { position: 'fixed', top: 64, right: 12, width: 'min(320px, calc(100vw - 24px))', visibility: 'hidden' }
+          }
+          className="xvii-animate-modal max-h-[calc(100vh-5rem)] overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-elevated)] p-4 z-50 space-y-3"
         >
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
             <div className="flex items-center gap-2">

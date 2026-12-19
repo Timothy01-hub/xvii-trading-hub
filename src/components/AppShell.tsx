@@ -219,7 +219,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onLogout}
-              className="xvii-tactile px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
+              className="xvii-tactile hidden lg:inline-flex px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] whitespace-nowrap shrink-0"
             >
               End Session
             </button>

@@ -17,12 +17,12 @@ export function BrandMark({ compact = false }: BrandMarkProps) {
           alt={branding.appShortName}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-8 h-8 rounded-lg object-cover shrink-0 border border-[var(--gold-border)] bg-[var(--bg-surface-muted)] shadow-xs"
+          className="w-8 h-8 min-w-8 rounded-lg object-cover shrink-0 border border-[var(--gold-border)] bg-[var(--bg-surface-muted)] shadow-xs"
         />
       ) : (
         <div
           aria-hidden="true"
-          className="w-8 h-8 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--gold-border)] text-[var(--gold-text)] flex items-center justify-center font-editorial font-bold text-sm tracking-wider shrink-0 shadow-xs"
+          className="w-8 h-8 min-w-8 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--gold-border)] text-[var(--gold-text)] flex items-center justify-center font-editorial font-bold text-sm tracking-wider shrink-0 shadow-xs"
         >
           XVII
         </div>
@@ -30,13 +30,13 @@ export function BrandMark({ compact = false }: BrandMarkProps) {
       <div className="min-w-0 flex flex-col">
         <span
           className={`font-editorial font-semibold tracking-wide text-[var(--text-primary)] truncate leading-tight ${
-            compact ? 'text-lg' : 'text-xl'
+            compact ? 'text-lg max-[430px]:hidden' : 'text-xl'
           }`}
         >
           {compact ? branding.appShortName : branding.appName}
         </span>
         {!compact && (
-          <span className="text-[10px] uppercase tracking-[0.18em] text-[var(--gold-text)] font-medium leading-none mt-0.5 truncate">
+          <span className="hidden sm:block text-[10px] uppercase tracking-[0.18em] text-[var(--gold-text)] font-medium leading-none mt-0.5 truncate">
             Institutional Desk
           </span>
         )}

@@ -66,10 +66,12 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={install}
+        aria-label="Install App"
+        title="Install App"
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-medium hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
       >
         <Download className="w-3.5 h-3.5" />
-        Install App
+        <span className="hidden sm:inline">Install App</span>
       </button>
     );
   }
@@ -80,10 +82,12 @@ export function PWAInstallButton() {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
+          aria-label="Install App"
+          title="Install App"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs font-medium hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap shrink-0 min-h-[36px]"
         >
           <Download className="w-3.5 h-3.5" />
-          Install
+          <span className="hidden sm:inline">Install</span>
         </button>
 
         {showIOSGuide && (
