@@ -9,3 +9,9 @@
 
 /sw.js
   Cache-Control: no-cache
+
+/xvii-desk-5b4n8k
+  X-Robots-Tag: noindex, nofollow
+
+/xvii-desk-5b4n8k/*
+  X-Robots-Tag: noindex, nofollow

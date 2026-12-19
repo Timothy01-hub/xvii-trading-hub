@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Phone, Mail, Lock, ArrowRight, KeyRound, AlertCircle, Calculator, BookMarked, Globe2 } from 'lucide-react';
 import { apiFetch, clientValidators, setAuthToken } from '../lib/api';
 import { useBranding } from '../lib/branding';
@@ -13,6 +13,8 @@ interface AuthPortalProps {
   requiresBootstrapSecret: boolean;
   onAuthenticated: (user: UserProfile) => void;
   onOpenLegal: (type: 'terms' | 'privacy') => void;
+  /** True only on the private /xvii-desk-5b4n8k/ entry: shows the Admin & Developer portal. */
+  staffPortal?: boolean;
 }
 
 type AuthMode = 'login' | 'signup' | 'recover' | 'bootstrap';
@@ -22,9 +24,22 @@ export function AuthPortal({
   requiresBootstrapSecret,
   onAuthenticated,
   onOpenLegal,
+  staffPortal = false,
 }: AuthPortalProps) {
   const { branding } = useBranding();
-  const [mode, setMode] = useState<AuthMode>(needsDeveloperSetup ? 'bootstrap' : 'login');
+  const showDeveloperSetup = staffPortal && needsDeveloperSetup;
+  const [mode, setMode] = useState<AuthMode>(staffPortal && needsDeveloperSetup ? 'bootstrap' : 'login');
+
+  useEffect(() => {
+    if (!staffPortal) return;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => {
+      meta.remove();
+    };
+  }, [staffPortal]);
   const [loginMethod, setLoginMethod] = useState<'password' | 'otp'>('password');
 
   const [fullName, setFullName] = useState('');
@@ -195,6 +210,7 @@ export function AuthPortal({
           </div>
           <PWAInstallButton />
           <ThemeToggle variant="compact" />
+          {!staffPortal && (
           <button
             type="button"
             onClick={() => {
@@ -205,6 +221,7 @@ export function AuthPortal({
           >
             {mode === 'signup' ? 'Member Sign In' : 'Start 30-Day Trial'}
           </button>
+          )}
         </div>
       </header>
 
@@ -284,7 +301,9 @@ export function AuthPortal({
                   ? 'New Member Enrollment'
                   : mode === 'recover'
                   ? 'Credential Recovery'
-                  : 'Member & Staff Portal'}
+                  : staffPortal
+                  ? 'Admin & Developer Portal'
+                  : 'Member Portal'}
               </p>
               <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] mt-0.5">
                 {mode === 'bootstrap'
@@ -293,12 +312,14 @@ export function AuthPortal({
                   ? 'Create Your Verified Account'
                   : mode === 'recover'
                   ? 'Restore Workspace Access'
+                  : staffPortal
+                  ? 'Admin & Developer Sign In'
                   : 'Enter the Trading Desk'}
               </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] rounded-xl mb-6">
-              {needsDeveloperSetup && (
+              {showDeveloperSetup && (
                 <button
                   type="button"
                   onClick={() => {
@@ -328,6 +349,7 @@ export function AuthPortal({
               >
                 Sign In
               </button>
+              {!staffPortal && (
               <button
                 type="button"
                 onClick={() => {
@@ -342,6 +364,7 @@ export function AuthPortal({
               >
                 Member Sign Up
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

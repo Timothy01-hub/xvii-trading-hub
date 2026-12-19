@@ -129,6 +129,29 @@ export class XviiApp extends DurableObject<Env> {
   }
 }
 
+const HIDDEN_PRIVILEGED_PREFIXES = ['/admin', '/superadmin', '/dev', '/developer'];
+const PRIVATE_DESK_PATH = '/xvii-desk-5b4n8k';
+
+function normalizePath(pathname: string): string {
+  let p = pathname.toLowerCase();
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    // keep raw path if it is not valid percent-encoding
+  }
+  return p.replace(/\/{2,}/g, '/');
+}
+
+function isHiddenPrivilegedPath(pathname: string): boolean {
+  const p = normalizePath(pathname);
+  return HIDDEN_PRIVILEGED_PREFIXES.some((prefix) => p === prefix || p.startsWith(prefix + '/'));
+}
+
+function isPrivateDeskPath(pathname: string): boolean {
+  const p = normalizePath(pathname);
+  return p === PRIVATE_DESK_PATH || p.startsWith(PRIVATE_DESK_PATH + '/');
+}
+
 function appStub(env: Env) {
   return env.APP.get(env.APP.idFromName('xvii-main'), { locationHint: 'afr' });
 }
@@ -139,6 +162,28 @@ export default {
     if (url.pathname === '/api' || url.pathname.startsWith('/api/') || DECOY_PATHS.includes(url.pathname)) {
       return appStub(env).fetch(request);
     }
+
+    // Obvious privileged paths are hidden from scanners and bots: always a clean 404.
+    if (isHiddenPrivilegedPath(url.pathname)) {
+      return new Response('Not Found', {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      });
+    }
+
+    // Private Admin & Developer desk entry: serve the SPA shell, excluded from search indexing.
+    if (isPrivateDeskPath(url.pathname)) {
+      const assetResponse = await env.ASSETS.fetch(request);
+      const headers = new Headers(assetResponse.headers);
+      headers.set('X-Robots-Tag', 'noindex, nofollow');
+      headers.set('Cache-Control', 'no-store');
+      return new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
+    }
+
     return env.ASSETS.fetch(request);
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

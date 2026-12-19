@@ -53,6 +53,14 @@ import type {
   UserProfile,
 } from './types/foundation';
 
+const STAFF_PORTAL_PATH = '/xvii-desk-5b4n8k';
+
+function isStaffPortalPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  return p === STAFF_PORTAL_PATH;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -168,6 +176,7 @@ function AppContent() {
 
       {!user ? (
         <AuthPortal
+          staffPortal={isStaffPortalPath()}
           needsDeveloperSetup={needsDevSetup}
           requiresBootstrapSecret={requiresBootstrapSecret}
           onAuthenticated={handleAuthenticated}
