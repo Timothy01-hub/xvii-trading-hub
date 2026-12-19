@@ -148,7 +148,7 @@ function AppContent() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col items-center justify-center p-6 gap-5">
+      <div className="min-h-screen xvii-bg-passthrough text-[var(--text-primary)] flex flex-col items-center justify-center p-6 gap-5">
         <div className="xvii-animate-card flex flex-col items-center gap-4">
           <BrandMark />
           <div className="w-44 h-1 rounded-full xvii-skeleton" />

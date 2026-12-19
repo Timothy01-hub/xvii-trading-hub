@@ -352,3 +352,55 @@
     display: none !important;
   }
 }
+
+/* Looping trading-desk background video (behind all app screens) */
+.xvii-bg-video {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--bg-canvas) url('/assets/bg-trading-poster.jpg') center / cover no-repeat;
+}
+
+.xvii-bg-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.xvii-bg-scrim {
+  position: absolute;
+  inset: 0;
+  /* Light mode: ivory veil keeps dark text readable while the desk stays visible */
+  background:
+    linear-gradient(180deg, rgba(247, 245, 240, 0.70) 0%, rgba(247, 245, 240, 0.58) 50%, rgba(247, 245, 240, 0.72) 100%);
+}
+
+.dark .xvii-bg-scrim {
+  /* Dark mode: obsidian veil, lighter in the middle so candles and the trader read clearly */
+  background:
+    linear-gradient(180deg, rgba(8, 11, 17, 0.66) 0%, rgba(8, 11, 17, 0.50) 50%, rgba(8, 11, 17, 0.70) 100%);
+}
+
+#root {
+  position: relative;
+  z-index: 0;
+}
+
+.xvii-bg-passthrough {
+  background-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xvii-bg-video video {
+    display: none;
+  }
+}
+
+@media print {
+  .xvii-bg-video {
+    display: none !important;
+  }
+}

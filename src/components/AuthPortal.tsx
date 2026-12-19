@@ -172,7 +172,7 @@ export function AuthPortal({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen xvii-bg-passthrough text-[var(--text-primary)] flex flex-col">
       {/* Header */}
       <header className="h-16 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-3 sticky top-0 z-20">
         <BrandMark />

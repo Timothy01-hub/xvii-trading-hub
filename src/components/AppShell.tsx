@@ -49,7 +49,7 @@ export function AppShell({
   const overflowMobileTabs = navItems.length > 4 ? navItems.slice(3) : [];
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col md:flex-row">
+    <div className="min-h-screen xvii-bg-passthrough text-[var(--text-primary)] flex flex-col md:flex-row">
       {/* DESKTOP SIDEBAR */}
       <aside className="hidden md:flex md:w-68 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex-col shrink-0 sticky top-0 h-screen">
         <div className="h-16 px-5 flex items-center border-b border-[var(--border-subtle)]">

@@ -88,7 +88,7 @@ export function LocationGuard({ user, onUpdated, onLogout }: LocationGuardProps)
   const isBlocked = user.locationStatus === 'blocked';
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
+    <div className="min-h-screen xvii-bg-passthrough text-[var(--text-primary)] flex flex-col">
       <header className="h-16 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-6 flex items-center justify-between gap-4">
         <BrandMark compact />
         <ThemeToggle variant="compact" />

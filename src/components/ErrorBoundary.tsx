@@ -37,7 +37,7 @@ export class IsolatedErrorBoundary extends React.Component<BoundaryProps, Bounda
     if (this.state.hasError) {
       if (this.props.isGlobal) {
         return (
-          <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6">
+          <div className="min-h-screen xvii-bg-passthrough flex items-center justify-center p-6">
             <div className="max-w-md w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-6 text-center space-y-4">
               <div className="w-11 h-11 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center mx-auto">
                 <AlertTriangle className="w-5 h-5" />

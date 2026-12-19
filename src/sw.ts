@@ -81,7 +81,9 @@ sw.addEventListener('fetch', (event) => {
     url.origin !== sw.location.origin ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin-login') ||
-    url.pathname.startsWith('/wp-admin')
+    url.pathname.startsWith('/wp-admin') ||
+    /\.mp4$/i.test(url.pathname) ||
+    event.request.headers.has('range')
   ) {
     return;
   }
