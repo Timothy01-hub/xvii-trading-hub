@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-const VIDEO_SRC = '/assets/bg-trading.mp4';
-const POSTER_SRC = '/assets/bg-trading-poster.jpg';
+const VIDEO_SRC = '/assets/bg-trading.mp4?v=2';
+const POSTER_SRC = '/assets/bg-trading-poster.jpg?v=2';
 
 interface NetworkInformationLike {
   saveData?: boolean;

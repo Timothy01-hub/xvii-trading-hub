@@ -360,7 +360,7 @@
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: var(--bg-canvas) url('/assets/bg-trading-poster.jpg') center / cover no-repeat;
+  background: var(--bg-canvas) url('/assets/bg-trading-poster.jpg?v=2') center / cover no-repeat;
 }
 
 .xvii-bg-video video {
